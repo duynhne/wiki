@@ -36,6 +36,8 @@ https://slack.engineering/scaling-slacks-job-queue/
 
 ----
 ### Context & Problem(vi)
+![Slack Job Queue 2](../../images/old_redis_architecture.svg)
+
 - Slack dùng job queue cho mọi thứ: message post, push notification, URL unfurl, billing — xử lý hơn 1.4 tỷ jobs/ngày, peak 33,000 jobs/giây.
 - Hệ thống cũ dùng Redis-only. Vấn đề nổ ra khi có production outage: resource contention ở database layer làm job xử lý chậm lại → Redis đầy memory → không enqueue được job mới. Tệ hơn nữa là để dequeue cũng cần một chút free memory, nên khi DB contention giải quyết xong, job queue vẫn bị lock và phải manual intervention để recover.
 - Sau post-mortem, họ xác định 5 vấn đề cốt lõi:
@@ -47,6 +49,9 @@ https://slack.engineering/scaling-slacks-job-queue/
 
 
 ### Solution: Kafka làm buffer trước Redis
+
+![Slack Job Queue 2](../../images/new_kafka_redis_architecture.svg)
+
 - Thay vì rewrite toàn bộ, Slack chọn hướng incremental — thêm Kafka phía trước Redis thay vì replace Redis. Lý do: thay Redis bằng Kafka outright sẽ cần thay đổi toàn bộ application logic cho scheduling, deduplication, execution.
 - Họ xây 2 component mới bằng Go: Kafkagate (HTTP gateway để web app PHP enqueue vào Kafka) và JQRelay (service relay job từ Kafka sang Redis với rate limiting).
 
