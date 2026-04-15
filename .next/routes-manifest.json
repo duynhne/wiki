@@ -1,0 +1,167 @@
+{
+  "version": 3,
+  "pages404": true,
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    },
+    {
+      "source": "/aws/eks-nlb/diagrams/3az-cost",
+      "destination": "/aws/3az-cost",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/aws/eks-nlb/diagrams/3az-cost(?:/)?$"
+    },
+    {
+      "source": "/aws/eks-nlb/diagrams/traffic-flow",
+      "destination": "/aws/traffic-flow",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/aws/eks-nlb/diagrams/traffic-flow(?:/)?$"
+    },
+    {
+      "source": "/aws/eks-nlb/diagrams/inter-az",
+      "destination": "/aws/inter-az",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/aws/eks-nlb/diagrams/inter-az(?:/)?$"
+    },
+    {
+      "source": "/aws/eks-nlb/diagrams/coredns-route53",
+      "destination": "/aws/coredns-route53",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/aws/eks-nlb/diagrams/coredns-route53(?:/)?$"
+    }
+  ],
+  "headers": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/aws",
+      "regex": "^/aws(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/aws(?:/)?$"
+    },
+    {
+      "page": "/aws/3az-cost",
+      "regex": "^/aws/3az\\-cost(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/aws/3az\\-cost(?:/)?$"
+    },
+    {
+      "page": "/aws/coredns-route53",
+      "regex": "^/aws/coredns\\-route53(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/aws/coredns\\-route53(?:/)?$"
+    },
+    {
+      "page": "/aws/eks-nlb",
+      "regex": "^/aws/eks\\-nlb(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/aws/eks\\-nlb(?:/)?$"
+    },
+    {
+      "page": "/aws/github-actions-oidc",
+      "regex": "^/aws/github\\-actions\\-oidc(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/aws/github\\-actions\\-oidc(?:/)?$"
+    },
+    {
+      "page": "/aws/gitops-eks",
+      "regex": "^/aws/gitops\\-eks(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/aws/gitops\\-eks(?:/)?$"
+    },
+    {
+      "page": "/aws/inter-az",
+      "regex": "^/aws/inter\\-az(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/aws/inter\\-az(?:/)?$"
+    },
+    {
+      "page": "/aws/traffic-flow",
+      "regex": "^/aws/traffic\\-flow(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/aws/traffic\\-flow(?:/)?$"
+    },
+    {
+      "page": "/gcp",
+      "regex": "^/gcp(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/gcp(?:/)?$"
+    },
+    {
+      "page": "/gcp/gitops-networking",
+      "regex": "^/gcp/gitops\\-networking(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/gcp/gitops\\-networking(?:/)?$"
+    },
+    {
+      "page": "/gitops",
+      "regex": "^/gitops(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/gitops(?:/)?$"
+    },
+    {
+      "page": "/gitops/flux-kyverno",
+      "regex": "^/gitops/flux\\-kyverno(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/gitops/flux\\-kyverno(?:/)?$"
+    },
+    {
+      "page": "/postgresql",
+      "regex": "^/postgresql(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/postgresql(?:/)?$"
+    },
+    {
+      "page": "/postgresql/architecture",
+      "regex": "^/postgresql/architecture(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/postgresql/architecture(?:/)?$"
+    },
+    {
+      "page": "/postgresql/flows",
+      "regex": "^/postgresql/flows(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/postgresql/flows(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSuffix": ".prefetch.rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments"
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  }
+}

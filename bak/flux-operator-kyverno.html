@@ -1,0 +1,2816 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flux Operator + Kyverno — Production Platform Guide</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0a0e14;
+    --bg2: #0f141c;
+    --bg3: #141b26;
+    --surface: #1a2233;
+    --surface2: #1f2a3d;
+    --border: #1e2d45;
+    --border2: #253550;
+    --accent: #3dd68c;
+    --accent2: #00b4d8;
+    --accent3: #f77f00;
+    --accent4: #e63946;
+    --accent5: #a855f7;
+    --text: #cdd6e8;
+    --text2: #8899b4;
+    --text3: #556680;
+    --white: #e8f0ff;
+    --glow: rgba(61,214,140,0.15);
+    --glow2: rgba(0,180,216,0.1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    font-size: 14px;
+  }
+
+  /* HEADER */
+  .hero {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 48px 0 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -80px; left: -80px;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(61,214,140,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -60px; right: -40px;
+    width: 350px; height: 350px;
+    background: radial-gradient(circle, rgba(0,180,216,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 32px;
+    position: relative;
+    z-index: 1;
+  }
+  .badge-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 3px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .badge-green { background: rgba(61,214,140,0.12); color: var(--accent); border: 1px solid rgba(61,214,140,0.2); }
+  .badge-blue  { background: rgba(0,180,216,0.1); color: var(--accent2); border: 1px solid rgba(0,180,216,0.2); }
+  .badge-orange{ background: rgba(247,127,0,0.1); color: var(--accent3); border: 1px solid rgba(247,127,0,0.2); }
+  .badge-purple{ background: rgba(168,85,247,0.1); color: var(--accent5); border: 1px solid rgba(168,85,247,0.2); }
+  .badge-red   { background: rgba(230,57,70,0.1); color: var(--accent4); border: 1px solid rgba(230,57,70,0.2); }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 38px;
+    font-weight: 800;
+    color: var(--white);
+    line-height: 1.15;
+    margin-bottom: 14px;
+    letter-spacing: -0.02em;
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero-sub {
+    font-size: 15px;
+    color: var(--text2);
+    max-width: 640px;
+    margin-bottom: 28px;
+  }
+  .hero-meta {
+    display: flex; gap: 24px; flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .hero-meta span { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: inline-block; }
+
+  /* NAV */
+  .toc-bar {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .toc-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 32px;
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toc-inner::-webkit-scrollbar { display: none; }
+  .toc-link {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+    text-decoration: none;
+    padding: 12px 16px;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+  }
+  .toc-link:hover { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* LAYOUT */
+  .main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 48px 32px;
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    gap: 48px;
+    align-items: start;
+  }
+  .content { min-width: 0; }
+  .sidebar {
+    position: sticky;
+    top: 60px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* SIDEBAR CARDS */
+  .side-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .side-card h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin-bottom: 12px;
+  }
+  .side-link {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text2);
+    text-decoration: none;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    transition: color 0.2s;
+    cursor: pointer;
+  }
+  .side-link:last-child { border-bottom: none; }
+  .side-link:hover { color: var(--accent); }
+  .side-link .num {
+    display: inline-block;
+    width: 18px;
+    color: var(--text3);
+    font-size: 10px;
+  }
+
+  /* ARCH DIAGRAM */
+  .arch-diagram {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    margin: 32px 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .arch-diagram::before {
+    content: 'ARCHITECTURE';
+    position: absolute;
+    top: 16px; right: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--text3);
+  }
+  .arch-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 8px;
+  }
+  .arch-node {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 14px 16px;
+    position: relative;
+  }
+  .arch-node.highlight { border-color: rgba(61,214,140,0.3); background: rgba(61,214,140,0.04); }
+  .arch-node.highlight2 { border-color: rgba(0,180,216,0.3); background: rgba(0,180,216,0.04); }
+  .arch-node.highlight3 { border-color: rgba(168,85,247,0.3); background: rgba(168,85,247,0.04); }
+  .arch-node.highlight4 { border-color: rgba(247,127,0,0.3); background: rgba(247,127,0,0.04); }
+  .arch-node-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 6px;
+  }
+  .arch-node-desc {
+    font-size: 11px;
+    color: var(--text2);
+    line-height: 1.5;
+  }
+  .arch-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text3);
+    font-size: 18px;
+    padding: 8px 0;
+    grid-column: 1/-1;
+  }
+  .arch-arrow-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    grid-column: 1/-1;
+    padding: 4px 0;
+  }
+  .arch-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border2);
+    position: relative;
+  }
+  .arch-line::after {
+    content: '→';
+    position: absolute;
+    right: -6px;
+    top: -9px;
+    color: var(--text3);
+    font-size: 14px;
+  }
+
+  /* SECTIONS */
+  .section {
+    margin-bottom: 56px;
+  }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(61,214,140,0.08);
+    border: 1px solid rgba(61,214,140,0.15);
+    border-radius: 4px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+  .section h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--white);
+    letter-spacing: -0.01em;
+  }
+  .section h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--white);
+    margin: 28px 0 12px;
+    padding-left: 12px;
+    border-left: 2px solid var(--accent2);
+  }
+  .section p {
+    color: var(--text2);
+    margin-bottom: 14px;
+    font-size: 13.5px;
+  }
+
+  /* CODE BLOCKS */
+  .code-block {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin: 16px 0;
+    overflow: hidden;
+  }
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .code-filename {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text2);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .code-filename::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+  }
+  .code-lang {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    background: var(--bg3);
+    padding: 2px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  pre {
+    padding: 20px;
+    overflow-x: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text);
+  }
+  pre::-webkit-scrollbar { height: 4px; }
+  pre::-webkit-scrollbar-track { background: var(--bg3); }
+  pre::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* Syntax highlight classes */
+  .k { color: #61afef; } /* keyword - blue */
+  .s { color: #98c379; } /* string - green */
+  .c { color: #5c6370; font-style: italic; } /* comment */
+  .n { color: #e06c75; } /* name/key - red */
+  .v { color: #d19a66; } /* value - orange */
+  .p { color: #c678dd; } /* punctuation purple */
+  .acc { color: var(--accent); font-weight: 500; } /* accent highlight */
+  .acc2 { color: var(--accent2); } /* accent2 */
+  .acc3 { color: var(--accent3); } /* accent3 */
+  .acc4 { color: var(--accent5); } /* purple */
+
+  /* CALLOUTS */
+  .callout {
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    display: flex;
+    gap: 12px;
+    font-size: 13px;
+  }
+  .callout-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .callout-body { flex: 1; }
+  .callout-body strong { display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .callout.info { background: rgba(0,180,216,0.06); border: 1px solid rgba(0,180,216,0.15); color: var(--text2); }
+  .callout.info strong { color: var(--accent2); }
+  .callout.warn { background: rgba(247,127,0,0.06); border: 1px solid rgba(247,127,0,0.15); color: var(--text2); }
+  .callout.warn strong { color: var(--accent3); }
+  .callout.tip  { background: rgba(61,214,140,0.06); border: 1px solid rgba(61,214,140,0.15); color: var(--text2); }
+  .callout.tip strong { color: var(--accent); }
+  .callout.key  { background: rgba(168,85,247,0.06); border: 1px solid rgba(168,85,247,0.15); color: var(--text2); }
+  .callout.key strong { color: var(--accent5); }
+
+  /* FLOW DIAGRAM */
+  .flow {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    margin: 20px 0;
+    overflow-x: auto;
+    padding: 4px 0;
+  }
+  .flow-step {
+    flex: 1;
+    min-width: 120px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 14px 12px;
+    text-align: center;
+    position: relative;
+  }
+  .flow-step.active { border-color: rgba(61,214,140,0.4); background: rgba(61,214,140,0.05); }
+  .flow-step.active2 { border-color: rgba(0,180,216,0.4); background: rgba(0,180,216,0.05); }
+  .flow-step.active3 { border-color: rgba(168,85,247,0.4); background: rgba(168,85,247,0.05); }
+  .flow-step.active4 { border-color: rgba(247,127,0,0.4); background: rgba(247,127,0,0.05); }
+  .flow-arrow {
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    color: var(--text3);
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .flow-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    margin-bottom: 6px;
+    display: block;
+  }
+  .flow-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 4px;
+  }
+  .flow-desc {
+    font-size: 10px;
+    color: var(--text3);
+    line-height: 1.4;
+  }
+
+  /* COMPARISON TABLE */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 12.5px;
+  }
+  .compare-table th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border2);
+    text-align: left;
+    background: var(--surface);
+  }
+  .compare-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    vertical-align: top;
+  }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table .col-a { color: var(--text3); }
+  .compare-table .col-b { color: var(--accent4); }
+  .compare-table .col-c { color: var(--accent); }
+  .compare-table tr:hover td { background: var(--surface); }
+
+  /* FILE TREE */
+  .file-tree {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin: 16px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 2;
+  }
+  .ft-dir { color: var(--accent2); }
+  .ft-file { color: var(--text2); }
+  .ft-comment { color: var(--text3); font-size: 10px; }
+  .ft-important { color: var(--accent); }
+
+  /* PHASE STEPS */
+  .phases {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .phase {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .phase-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: rgba(61,214,140,0.08);
+    border: 1px solid rgba(61,214,140,0.2);
+    border-radius: 4px;
+    padding: 4px 10px;
+    white-space: nowrap;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+  .phase-body { flex: 1; }
+  .phase-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 4px;
+  }
+  .phase-desc { font-size: 12.5px; color: var(--text2); }
+
+  /* DIVIDER */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border2), transparent);
+    margin: 48px 0;
+  }
+
+  /* HELM CHART STRUCTURE */
+  .helm-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin: 16px 0;
+  }
+  .helm-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .helm-card-header {
+    background: var(--surface);
+    padding: 10px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .helm-card-header .icon { font-size: 13px; }
+  .helm-card pre { padding: 14px; font-size: 11px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+    .arch-grid { grid-template-columns: 1fr; }
+    .helm-grid { grid-template-columns: 1fr; }
+    .flow { flex-wrap: wrap; }
+    .flow-step { min-width: 140px; flex: none; }
+  }
+  @media (max-width: 600px) {
+    .hero h1 { font-size: 26px; }
+    .main { padding: 24px 16px; }
+  }
+
+  /* HIGHLIGHT */
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 3px;
+    padding: 1px 6px;
+    color: var(--accent2);
+  }
+
+  /* FOOTER */
+  footer {
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    padding: 24px 32px;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-inner">
+    <div class="badge-row">
+      <span class="badge badge-green">Flux Operator</span>
+      <span class="badge badge-blue">Gitless GitOps</span>
+      <span class="badge badge-purple">Kyverno Policies</span>
+      <span class="badge badge-orange">Ephemeral Envs</span>
+      <span class="badge badge-red">D2 Reference Arch</span>
+    </div>
+    <h1>Flux Operator + Kyverno<br><span>Production Platform Guide</span></h1>
+    <p class="hero-sub">Deep dive: Gitless GitOps với OCI Artifacts, Helm Chart production-ready, Ephemeral Environments từ GitHub PR, và Kyverno policies tích hợp native với Flux Operator APIs — dùng Kind để test local.</p>
+    <div class="hero-meta">
+      <span><span class="dot"></span>D2 Reference Architecture</span>
+      <span><span class="dot" style="background:var(--accent2)"></span>EKS + GKE multi-cloud</span>
+      <span><span class="dot" style="background:var(--accent5)"></span>FluxInstance / ResourceSet / ResourceSetInputProvider</span>
+      <span><span class="dot" style="background:var(--accent3)"></span>Kind local dev</span>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<div class="toc-bar">
+  <div class="toc-inner">
+    <span class="toc-link" onclick="scrollToSection('overview')">Overview</span>
+    <span class="toc-link" onclick="scrollToSection('helm-chart')">D2 Repos</span><span class="toc-link" onclick="scrollToSection('d2-infra')">d2-infra</span><span class="toc-link" onclick="scrollToSection('generic-helm-chart')">Generic Chart</span>
+    <span class="toc-link" onclick="scrollToSection('kind-bootstrap')">Kind Bootstrap</span>
+    <span class="toc-link" onclick="scrollToSection('fluxinstance')">FluxInstance + OCI</span>
+    <span class="toc-link" onclick="scrollToSection('gitless')">Gitless GitOps</span>
+    <span class="toc-link" onclick="scrollToSection('resourceset')">ResourceSet Tenants</span>
+    <span class="toc-link" onclick="scrollToSection('ephemeral')">Ephemeral Envs</span>
+    <span class="toc-link" onclick="scrollToSection('kyverno')">Kyverno Layers</span>
+    <span class="toc-link" onclick="scrollToSection('fluxreport')">FluxReport</span>
+    <span class="toc-link" onclick="scrollToSection('time-delivery')">Time-Based Delivery</span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+<div class="content">
+
+<!-- SECTION 0: OVERVIEW -->
+<div class="section" id="overview">
+  <div class="section-header">
+    <span class="section-num">00 — OVERVIEW</span>
+    <h2>D2 Architecture: Tại sao Flux Operator thay đổi mọi thứ</h2>
+  </div>
+
+  <p>Flux D2 Reference Architecture là sự tiến hóa lớn nhất của GitOps. Thay vì Flux trỏ vào Git repository để sync, toàn bộ configuration được đóng gói thành <strong>signed OCI Artifacts</strong> và push lên container registry. Flux Operator sau đó pull artifact này xuống cluster — Git không còn trong delivery path.</p>
+
+  <div class="arch-diagram">
+    <div style="display:flex; gap:16px; align-items:center; margin-bottom:24px; flex-wrap:wrap;">
+      <div class="arch-node highlight" style="flex:1; min-width:140px;">
+        <div class="arch-node-title">🏗️ FluxInstance</div>
+        <div class="arch-node-desc">Lifecycle management cho tất cả Flux controllers. Auto-upgrade, multi-tenancy lockdown, OCI sync config.</div>
+      </div>
+      <div style="color:var(--text3); font-size:20px; flex-shrink:0;">→</div>
+      <div class="arch-node highlight2" style="flex:1; min-width:140px;">
+        <div class="arch-node-title">📦 ResourceSet</div>
+        <div class="arch-node-desc">Template engine cho tenant/app provisioning. Thay thế hoàn toàn Kustomize overlays và Kyverno generate.</div>
+      </div>
+      <div style="color:var(--text3); font-size:20px; flex-shrink:0;">→</div>
+      <div class="arch-node highlight3" style="flex:1; min-width:140px;">
+        <div class="arch-node-title">🔌 ResourceSetInputProvider</div>
+        <div class="arch-node-desc">Dynamic inputs từ GitHub PR, GitLab MR, ConfigMap, Secret. Tạo ephemeral envs tự động.</div>
+      </div>
+      <div style="color:var(--text3); font-size:20px; flex-shrink:0;">→</div>
+      <div class="arch-node highlight4" style="flex:1; min-width:140px;">
+        <div class="arch-node-title">📊 FluxReport</div>
+        <div class="arch-node-desc">Built-in observability. Status của tất cả components, sync health, drift detection — không cần tool ngoài.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout key">
+    <span class="callout-icon">🔑</span>
+    <div class="callout-body">
+      <strong>Core insight</strong>
+      Với Flux Operator, bạn không cần Kyverno để <em>generate resources</em> hay <em>clone secrets</em> hay <em>inject labels</em> — những việc đó Flux Operator làm native. Kyverno chỉ làm những gì nó giỏi nhất: <strong>validate, enforce security policy, và block bad actors</strong>.
+    </div>
+  </div>
+
+  <h3>So sánh: Trước vs Sau Flux Operator</h3>
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th>Concern</th>
+        <th class="col-b">Trước (Flux CLI + Kustomize overlays)</th>
+        <th class="col-c">Sau (Flux Operator D2)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Install Flux</td><td class="col-b">flux bootstrap CLI, commit vào Git</td><td class="col-c">FluxInstance CR — declarative, self-managing</td></tr>
+      <tr><td>Multi-env config</td><td class="col-b">Kustomize base/overlays per cluster</td><td class="col-c">FluxInstance per cluster, sync từ OCI tag</td></tr>
+      <tr><td>Onboard tenant</td><td class="col-b">Copy overlay folder, Kyverno generate SA/RB/NP</td><td class="col-c">ResourceSet: thêm 5 dòng input</td></tr>
+      <tr><td>Secret sync</td><td class="col-b">Kyverno clone policy</td><td class="col-c">copyFrom annotation native</td></tr>
+      <tr><td>Label injection</td><td class="col-b">Kyverno mutate policy</td><td class="col-c">spec.commonMetadata.labels trong FluxInstance</td></tr>
+      <tr><td>Multi-tenancy lockdown</td><td class="col-b">Kyverno validate policy</td><td class="col-c">multitenant: true — built-in</td></tr>
+      <tr><td>Delivery source</td><td class="col-b">GitRepository — Flux cần network tới Git</td><td class="col-c">OCIRepository — pull từ registry, Gitless</td></tr>
+      <tr><td>Ephemeral envs</td><td class="col-b">Manual script hoặc không có</td><td class="col-c">ResourceSetInputProvider + GitHub PR label</td></tr>
+      <tr><td>Flux upgrade</td><td class="col-b">flux bootstrap lại, commit lên Git</td><td class="col-c">Sửa version trong FluxInstance, Flux tự upgrade</td></tr>
+      <tr><td>Observability</td><td class="col-b">kubectl get kustomization -A</td><td class="col-c">FluxReport CR — aggregated cluster health</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 1: HELM CHART -->
+<div class="section" id="helm-chart">
+  <div class="section-header">
+    <span class="section-num">01 — D2 REPOSITORIES</span>
+    <h2>D2 Reference Architecture — 3 Repos, 3 Roles</h2>
+  </div>
+
+  <p>Đây là điều quan trọng nhất cần hiểu đúng: D2 không phải một Helm chart cho tất cả. D2 tách ra <strong>3 Git repositories độc lập</strong>, mỗi repo có ownership, permission, và delivery pipeline riêng.</p>
+
+  
+  <!-- D2 FULL ARCHITECTURE DIAGRAM -->
+  <div class="arch-diagram" style="padding: 0; overflow: hidden; background: var(--bg3);">
+    <div style="padding: 12px 20px 8px; font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.15em; color: var(--text3); border-bottom: 1px solid var(--border);">D2 REFERENCE ARCHITECTURE — FULL OVERVIEW</div>
+    <div style="padding: 16px 12px 12px;">
+      <svg width="100%" viewBox="0 0 680 930" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+        <defs>
+          <marker id="darr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <style>
+          .dt { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; fill: var(--white); }
+          .ds { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 400; fill: var(--text2); }
+          .dl { font-family: 'JetBrains Mono', monospace; font-size: 9px; fill: var(--text3); }
+          .arr-line { stroke: var(--border2); stroke-width: 1; fill: none; }
+          .dashed { stroke-dasharray: 3 2; }
+          .promote { stroke: #3dd68c; stroke-width: 1.5; fill: none; }
+          .pr-arrow { stroke: #00b4d8; stroke-width: 1; fill: none; }
+          /* repo colors */
+          .r-fleet  { fill: rgba(29,158,117,0.12); stroke: rgba(29,158,117,0.4); }
+          .r-infra  { fill: rgba(83,74,183,0.12);  stroke: rgba(83,74,183,0.4);  }
+          .r-apps   { fill: rgba(216,90,48,0.12);  stroke: rgba(216,90,48,0.4);  }
+          .r-oci    { fill: rgba(186,117,23,0.15); stroke: rgba(186,117,23,0.5); }
+          .r-ci     { fill: rgba(95,94,90,0.15);   stroke: rgba(95,94,90,0.3);   }
+          .r-flux   { fill: rgba(29,158,117,0.1);  stroke: rgba(29,158,117,0.3); }
+          .r-kyverno{ fill: rgba(83,74,183,0.1);   stroke: rgba(83,74,183,0.3);  }
+          .r-tenant { fill: rgba(216,90,48,0.1);   stroke: rgba(216,90,48,0.3);  }
+          .r-helm   { fill: rgba(24,95,165,0.1);   stroke: rgba(24,95,165,0.3);  }
+          .r-time   { fill: rgba(186,117,23,0.1);  stroke: rgba(186,117,23,0.35);}
+          .r-ephem  { fill: rgba(24,95,165,0.1);   stroke: rgba(24,95,165,0.3);  }
+          .r-obs    { fill: rgba(59,105,17,0.1);   stroke: rgba(59,105,17,0.3);  }
+          .r-gray   { fill: rgba(95,94,90,0.1);    stroke: rgba(95,94,90,0.25);  }
+          .r-cluster{ fill: none; stroke: var(--border2); stroke-dasharray: 5 3; }
+        </style>
+
+        <!-- ── ROW 0: 3 REPOS ────────────────────────────────── -->
+        <text class="dl" x="340" y="16" text-anchor="middle">SOURCE REPOSITORIES — 3 repos · 3 ownership boundaries</text>
+
+        <!-- d2-fleet -->
+        <rect x="20"  y="22" width="196" height="96" rx="9" class="r-fleet" stroke-width="0.5"/>
+        <text class="dt" x="118" y="42" text-anchor="middle">d2-fleet</text>
+        <text class="ds" x="118" y="58" text-anchor="middle">Platform Team · Cluster Admin</text>
+        <text class="ds" x="34"  y="76">· FluxInstance per cluster</text>
+        <text class="ds" x="34"  y="91">· ResourceSet templates</text>
+        <text class="ds" x="34"  y="106">· InputProvider configs</text>
+
+        <!-- d2-infra -->
+        <rect x="242" y="22" width="196" height="96" rx="9" class="r-infra" stroke-width="0.5"/>
+        <text class="dt" x="340" y="42" text-anchor="middle">d2-infra</text>
+        <text class="ds" x="340" y="58" text-anchor="middle">Platform Team · Cluster Admin</text>
+        <text class="ds" x="256" y="76">· Kyverno + ClusterPolicies</text>
+        <text class="ds" x="256" y="91">· cert-manager · ingress-nginx</text>
+        <text class="ds" x="256" y="106">· kube-prometheus-stack</text>
+
+        <!-- d2-apps -->
+        <rect x="464" y="22" width="196" height="96" rx="9" class="r-apps" stroke-width="0.5"/>
+        <text class="dt" x="562" y="42" text-anchor="middle">d2-apps</text>
+        <text class="ds" x="562" y="58" text-anchor="middle">Dev Teams · Namespace Admin</text>
+        <text class="ds" x="478" y="76">· HelmRelease per service</text>
+        <text class="ds" x="478" y="91">· values per environment</text>
+        <text class="ds" x="478" y="106">· generic-web/jvm/worker chart</text>
+
+        <!-- ── CI arrows ─────────────────────────────────────── -->
+        <line x1="118" y1="118" x2="118" y2="146" class="arr-line" marker-end="url(#darr)"/>
+        <line x1="340" y1="118" x2="340" y2="146" class="arr-line" marker-end="url(#darr)"/>
+        <line x1="562" y1="118" x2="562" y2="146" class="arr-line" marker-end="url(#darr)"/>
+        <text class="dl" x="340" y="134" text-anchor="middle">git push / git tag → CI builds OCI artifact + signs with Cosign</text>
+
+        <!-- CI boxes -->
+        <rect x="44"  y="146" width="148" height="24" rx="5" class="r-ci" stroke-width="0.5"/>
+        <text class="ds" x="118" y="158" text-anchor="middle" dominant-baseline="central">flux push artifact</text>
+        <rect x="266" y="146" width="148" height="24" rx="5" class="r-ci" stroke-width="0.5"/>
+        <text class="ds" x="340" y="158" text-anchor="middle" dominant-baseline="central">flux push artifact</text>
+        <rect x="488" y="146" width="148" height="24" rx="5" class="r-ci" stroke-width="0.5"/>
+        <text class="ds" x="562" y="158" text-anchor="middle" dominant-baseline="central">helm package + push</text>
+
+        <!-- ── OCI Registry ──────────────────────────────────── -->
+        <line x1="118" y1="170" x2="118" y2="196" class="arr-line" marker-end="url(#darr)"/>
+        <line x1="340" y1="170" x2="340" y2="196" class="arr-line" marker-end="url(#darr)"/>
+        <line x1="562" y1="170" x2="562" y2="196" class="arr-line" marker-end="url(#darr)"/>
+
+        <rect x="20"  y="196" width="640" height="36" rx="7" class="r-oci" stroke-width="0.5"/>
+        <text class="dt" x="340" y="210" text-anchor="middle" style="font-size:11px;">OCI Registry (GHCR / ECR / GAR)</text>
+        <text class="ds" x="340" y="225" text-anchor="middle">all artifacts signed with Cosign keyless · Flux verifies before apply</text>
+
+        <!-- split paths label -->
+        <text class="dl" x="170" y="252" text-anchor="middle">:latest tag → staging</text>
+        <text class="dl" x="510" y="252" text-anchor="middle">:latest-stable tag → production</text>
+        <line x1="170" y1="232" x2="170" y2="266" class="arr-line" marker-end="url(#darr)"/>
+        <line x1="510" y1="232" x2="510" y2="266" class="arr-line" marker-end="url(#darr)"/>
+
+        <!-- ── STAGING CLUSTER ──────────────────────────────── -->
+        <rect x="20"  y="266" width="310" height="312" rx="12" class="r-cluster" stroke-width="0.5"/>
+        <text class="dl" x="36" y="283">STAGING CLUSTER</text>
+
+        <rect x="36"  y="290" width="278" height="34" rx="6" class="r-flux" stroke-width="0.5"/>
+        <text class="dt" x="175" y="302" text-anchor="middle" style="font-size:11px;">FluxInstance</text>
+        <text class="ds" x="175" y="317" text-anchor="middle">sync: OCIRepository · ref: latest</text>
+
+        <rect x="36"  y="336" width="130" height="34" rx="6" class="r-kyverno" stroke-width="0.5"/>
+        <text class="dt" x="101" y="348" text-anchor="middle" style="font-size:11px;">Kyverno</text>
+        <text class="ds" x="101" y="363" text-anchor="middle">Audit mode</text>
+
+        <rect x="184" y="336" width="130" height="34" rx="6" class="r-tenant" stroke-width="0.5"/>
+        <text class="dt" x="249" y="348" text-anchor="middle" style="font-size:11px;">ResourceSet</text>
+        <text class="ds" x="249" y="363" text-anchor="middle">tenant namespaces</text>
+
+        <!-- Ephemeral envs — staging only -->
+        <rect x="36"  y="382" width="278" height="50" rx="6" class="r-ephem" stroke-width="0.5"/>
+        <text class="dt" x="175" y="399" text-anchor="middle" style="font-size:11px;">Ephemeral environments</text>
+        <text class="ds" x="175" y="414" text-anchor="middle">InputProvider polls GitHub PRs</text>
+        <text class="ds" x="175" y="428" text-anchor="middle">deploy/flux-preview → auto HelmRelease</text>
+
+        <!-- PR arrow -->
+        <line x1="0" y1="412" x2="36" y2="412" class="pr-arrow" marker-end="url(#darr)"/>
+        <text class="dl" x="-2" y="403" text-anchor="end">PR</text>
+        <text class="dl" x="-2" y="416" text-anchor="end">+ label</text>
+
+        <rect x="36"  y="444" width="278" height="34" rx="6" class="r-helm" stroke-width="0.5"/>
+        <text class="dt" x="175" y="456" text-anchor="middle" style="font-size:11px;">Microservices</text>
+        <text class="ds" x="175" y="471" text-anchor="middle">generic-*-chart · pre-release semver · 1 replica</text>
+
+        <rect x="36"  y="490" width="278" height="26" rx="5" class="r-gray" stroke-width="0.5"/>
+        <text class="ds" x="175" y="503" text-anchor="middle" dominant-baseline="central">FluxReport · PolicyReport</text>
+
+        <!-- ── PRODUCTION CLUSTER ────────────────────────────── -->
+        <rect x="350" y="266" width="310" height="312" rx="12" class="r-cluster" stroke-width="0.5"/>
+        <text class="dl" x="366" y="283">PRODUCTION CLUSTER</text>
+
+        <rect x="366" y="290" width="278" height="34" rx="6" class="r-flux" stroke-width="0.5"/>
+        <text class="dt" x="505" y="302" text-anchor="middle" style="font-size:11px;">FluxInstance</text>
+        <text class="ds" x="505" y="317" text-anchor="middle">sync: OCIRepository · ref: latest-stable</text>
+
+        <rect x="366" y="336" width="130" height="34" rx="6" class="r-kyverno" stroke-width="0.5"/>
+        <text class="dt" x="431" y="348" text-anchor="middle" style="font-size:11px;">Kyverno</text>
+        <text class="ds" x="431" y="363" text-anchor="middle">Enforce mode</text>
+
+        <rect x="514" y="336" width="130" height="34" rx="6" class="r-tenant" stroke-width="0.5"/>
+        <text class="dt" x="579" y="348" text-anchor="middle" style="font-size:11px;">ResourceSet</text>
+        <text class="ds" x="579" y="363" text-anchor="middle">tenant namespaces</text>
+
+        <!-- Time-based delivery — prod only -->
+        <rect x="366" y="382" width="278" height="50" rx="6" class="r-time" stroke-width="0.5"/>
+        <text class="dt" x="505" y="399" text-anchor="middle" style="font-size:11px;">Time-based delivery</text>
+        <text class="ds" x="505" y="414" text-anchor="middle">InputProvider · cron schedule window</text>
+        <text class="ds" x="505" y="428" text-anchor="middle">GitRepository pinned to approved SHA</text>
+
+        <rect x="366" y="444" width="278" height="34" rx="6" class="r-helm" stroke-width="0.5"/>
+        <text class="dt" x="505" y="456" text-anchor="middle" style="font-size:11px;">Microservices</text>
+        <text class="ds" x="505" y="471" text-anchor="middle">generic-*-chart · stable semver · HPA · PDB</text>
+
+        <rect x="366" y="490" width="278" height="26" rx="5" class="r-gray" stroke-width="0.5"/>
+        <text class="ds" x="505" y="503" text-anchor="middle" dominant-baseline="central">FluxReport · PolicyReport · Slack alerts</text>
+
+        <!-- ── PROMOTE arrow staging → prod ─────────────────── -->
+        <line x1="330" y1="412" x2="350" y2="412" class="promote" marker-end="url(#darr)"/>
+        <text class="dl" x="340" y="402" text-anchor="middle">git tag</text>
+        <text class="dl" x="340" y="424" text-anchor="middle">v1.x.x</text>
+
+        <!-- ── OBSERVABILITY LOOP ────────────────────────────── -->
+        <rect x="20"  y="596" width="640" height="70" rx="9" class="r-obs" stroke-width="0.5" stroke-dasharray="4 3"/>
+        <text class="dl" x="36" y="614">OBSERVABILITY LOOP</text>
+
+        <rect x="36"  y="620" width="132" height="34" rx="5" class="r-gray" stroke-width="0.5"/>
+        <text class="dt" x="102" y="632" text-anchor="middle" style="font-size:10px;">FluxReport</text>
+        <text class="ds" x="102" y="647" text-anchor="middle">component health</text>
+
+        <line x1="168" y1="637" x2="192" y2="637" class="arr-line" marker-end="url(#darr)"/>
+
+        <rect x="192" y="620" width="132" height="34" rx="5" class="r-kyverno" stroke-width="0.5"/>
+        <text class="dt" x="258" y="632" text-anchor="middle" style="font-size:10px;">PolicyReport</text>
+        <text class="ds" x="258" y="647" text-anchor="middle">Kyverno violations</text>
+
+        <line x1="324" y1="637" x2="348" y2="637" class="arr-line" marker-end="url(#darr)"/>
+
+        <rect x="348" y="620" width="150" height="34" rx="5" class="r-time" stroke-width="0.5"/>
+        <text class="dt" x="423" y="632" text-anchor="middle" style="font-size:10px;">Flux Notification</text>
+        <text class="ds" x="423" y="647" text-anchor="middle">Alert → Slack / PagerDuty</text>
+
+        <line x1="498" y1="637" x2="522" y2="637" class="arr-line" marker-end="url(#darr)"/>
+
+        <rect x="522" y="620" width="122" height="34" rx="5" class="r-obs" stroke-width="0.5"/>
+        <text class="dt" x="583" y="632" text-anchor="middle" style="font-size:10px;">Drift detect</text>
+        <text class="ds" x="583" y="647" text-anchor="middle">auto-remediate</text>
+
+        <!-- loop-back line -->
+        <path d="M644 637 Q656 637 656 700 Q656 730 340 730 Q24 730 24 700 Q24 576 36 576" fill="none" stroke="var(--border2)" stroke-width="0.5" stroke-dasharray="3 2" marker-end="url(#darr)"/>
+
+        <!-- ── LEGEND ─────────────────────────────────────────── -->
+        <rect x="20"  y="742" width="640" height="60" rx="7" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+        <text class="dl" x="36" y="758">LEGEND</text>
+        <rect x="36"  y="764" width="8" height="8" rx="1" class="r-fleet"  stroke-width="0.5"/><text class="ds" x="50"  y="772" dominant-baseline="central">d2-fleet</text>
+        <rect x="136" y="764" width="8" height="8" rx="1" class="r-infra"  stroke-width="0.5"/><text class="ds" x="150" y="772" dominant-baseline="central">d2-infra / Kyverno</text>
+        <rect x="294" y="764" width="8" height="8" rx="1" class="r-apps"   stroke-width="0.5"/><text class="ds" x="308" y="772" dominant-baseline="central">d2-apps</text>
+        <rect x="390" y="764" width="8" height="8" rx="1" class="r-helm"   stroke-width="0.5"/><text class="ds" x="404" y="772" dominant-baseline="central">Generic Helm Charts</text>
+        <rect x="560" y="764" width="8" height="8" rx="1" class="r-time"   stroke-width="0.5"/><text class="ds" x="574" y="772" dominant-baseline="central">Time-based</text>
+        <text class="dl" x="36"  y="793">Solid arrow = OCI pull &amp; apply · Dashed arrow = admission validate / observability loop · Green arrow = promote via git tag</text>
+      </svg>
+    </div>
+  </div>
+
+
+
+  <div class="callout key">
+    <span class="callout-icon">&#128273;</span>
+    <div class="callout-body">
+      <strong>Separation of concerns</strong>
+      d2-fleet bootstrap Flux Operator — một lần duy nhất bằng Terraform/Helm. Sau đó mọi thứ tự quản lý. d2-infra cài Kyverno, cert-manager, ingress-nginx như cluster add-ons. d2-apps là nơi dev teams deploy microservices bằng Generic Helm Chart — họ không cần biết gì về Flux internals.
+    </div>
+  </div>
+
+  <h3>Ownership Matrix</h3>
+  <table class="compare-table">
+    <thead>
+      <tr><th>Repo</th><th>Owner</th><th>K8s Permission</th><th>Chứa gì</th><th>Reconcile bởi</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>d2-fleet</code></td><td>Platform Team</td><td class="col-c">Cluster Admin</td><td>FluxInstance, ResourceSet, tenants</td><td>Flux Operator</td></tr>
+      <tr><td><code>d2-infra</code></td><td>Platform Team</td><td class="col-c">Cluster Admin</td><td>Kyverno, cert-manager, monitoring</td><td>Flux (cluster admin SA)</td></tr>
+      <tr><td><code>d2-apps</code></td><td>Dev Teams</td><td class="col-b">Namespace Admin</td><td>HelmRelease, values per env</td><td>Flux (tenant SA)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>d2-fleet — Structure</h3>
+  <div class="file-tree">
+<span class="ft-dir">d2-fleet/</span><br>
+├── <span class="ft-dir">clusters/</span><br>
+│   ├── <span class="ft-dir">staging/</span><br>
+│   │   └── <span class="ft-dir">flux-system/</span><br>
+│   │       ├── <span class="ft-important">flux-instance.yaml</span>     <span class="ft-comment">← FluxInstance, sync: latest</span><br>
+│   │       └── <span class="ft-file">kustomization.yaml</span><br>
+│   └── <span class="ft-dir">production/</span><br>
+│       └── <span class="ft-dir">flux-system/</span><br>
+│           └── <span class="ft-important">flux-instance.yaml</span>     <span class="ft-comment">← FluxInstance, sync: latest-stable</span><br>
+├── <span class="ft-dir">tenants/</span><br>
+│   ├── <span class="ft-important">resourceset.yaml</span>           <span class="ft-comment">← tenant provisioning template</span><br>
+│   └── <span class="ft-file">inputs/</span><br>
+│       ├── <span class="ft-file">payments-team.yaml</span><br>
+│       └── <span class="ft-file">data-team.yaml</span><br>
+└── <span class="ft-dir">.github/workflows/</span><br>
+    └── <span class="ft-file">push-artifact.yaml</span>        <span class="ft-comment">← build & push OCI artifact</span>
+  </div>
+
+  <h3>d2-infra — Structure (Kyverno lives HERE)</h3>
+  <div class="file-tree">
+<span class="ft-dir">d2-infra/</span><br>
+├── <span class="ft-dir">components/</span><br>
+│   ├── <span class="ft-dir">kyverno/</span><br>
+│   │   ├── <span class="ft-important">helmrelease.yaml</span>       <span class="ft-comment">← cài Kyverno engine</span><br>
+│   │   ├── <span class="ft-important">policies/</span>              <span class="ft-comment">← tất cả ClusterPolicies</span><br>
+│   │   │   ├── <span class="ft-file">gitops-enforcement.yaml</span><br>
+│   │   │   ├── <span class="ft-file">pod-security.yaml</span><br>
+│   │   │   └── <span class="ft-file">cost-labels.yaml</span><br>
+│   │   └── <span class="ft-file">kustomization.yaml</span>     <span class="ft-comment">← dependsOn kyverno HelmRelease</span><br>
+│   ├── <span class="ft-dir">cert-manager/</span><br>
+│   ├── <span class="ft-dir">ingress-nginx/</span><br>
+│   └── <span class="ft-dir">kube-prometheus-stack/</span><br>
+└── <span class="ft-dir">environments/</span><br>
+    ├── <span class="ft-dir">staging/</span>                   <span class="ft-comment">← Audit mode overrides</span><br>
+    └── <span class="ft-dir">production/</span>                <span class="ft-comment">← Enforce mode overrides</span>
+  </div>
+
+  <h3>d2-apps — Structure (Generic Helm Chart pattern)</h3>
+  <div class="file-tree">
+<span class="ft-dir">d2-apps/</span><br>
+├── <span class="ft-dir">components/</span><br>
+│   ├── <span class="ft-dir">payments-svc/</span><br>
+│   │   ├── <span class="ft-important">helmrelease.yaml</span>       <span class="ft-comment">← dùng chung generic chart</span><br>
+│   │   ├── <span class="ft-file">values.yaml</span>            <span class="ft-comment">← base values</span><br>
+│   │   ├── <span class="ft-file">values-staging.yaml</span><br>
+│   │   └── <span class="ft-file">values-production.yaml</span><br>
+│   ├── <span class="ft-dir">order-svc/</span><br>
+│   └── <span class="ft-dir">notification-svc/</span><br>
+├── <span class="ft-dir">update-policies/</span><br>
+│   └── <span class="ft-file">image-update-policy.yaml</span>  <span class="ft-comment">← auto image tag update</span><br>
+└── <span class="ft-dir">.github/workflows/</span>
+  </div>
+
+  <h3>Bootstrap — Chỉ cần làm 1 lần</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">bootstrap.sh — one-time cluster bootstrap</span>
+      <span class="code-lang">bash</span>
+    </div>
+    <pre><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># Step 1: Install Flux Operator (standalone, không qua GitOps)</span>
+helm install flux-operator \
+  <span class="acc">oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator</span> \
+  --namespace flux-system \
+  --create-namespace \
+  --wait
+
+<span class="c"># Step 2: Create OCI pull secret (GHCR hoặc ECR)</span>
+kubectl create secret docker-registry oci-auth \
+  --namespace flux-system \
+  --docker-server=ghcr.io \
+  --docker-username=flux-bot \
+  --docker-password="${GITHUB_TOKEN}"
+
+<span class="c"># Step 3: Apply FluxInstance — từ đây Flux tự quản lý mọi thứ</span>
+kubectl apply -f clusters/production/flux-system/flux-instance.yaml
+
+<span class="c"># Done! Flux Operator sẽ:</span>
+<span class="c"># - Deploy tất cả Flux controllers</span>
+<span class="c"># - Sync d2-infra (cài Kyverno, cert-manager...)</span>
+<span class="c"># - Sync d2-apps (deploy microservices)</span>
+<span class="c"># - Provision tenants qua ResourceSet</span></pre>
+  </div>
+
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 01b: d2-infra KYVERNO -->
+<div class="section" id="d2-infra">
+  <div class="section-header">
+    <span class="section-num">01b — D2-INFRA</span>
+    <h2>d2-infra — Kyverno as Cluster Add-on</h2>
+  </div>
+
+  <p>Kyverno sống trong <strong>d2-infra</strong>, không phải d2-apps hay d2-fleet. Platform team sở hữu repo này, reconcile với cluster admin permission. Kyverno policies là cluster-scoped — chỉ platform team mới được sửa.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">d2-infra/components/kyverno/helmrelease.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">helm.toolkit.fluxcd.io/v2</span>
+<span class="n">kind</span>: <span class="s">HelmRelease</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">kyverno</span>
+  <span class="n">namespace</span>: <span class="s">kyverno</span>
+<span class="n">spec</span>:
+  <span class="n">interval</span>: <span class="s">1h</span>
+  <span class="n">chart</span>:
+    <span class="n">spec</span>:
+      <span class="n">chart</span>: <span class="s">kyverno</span>
+      <span class="n">version</span>: <span class="s">"3.3.x"</span>
+      <span class="n">sourceRef</span>:
+        <span class="n">kind</span>: <span class="s">HelmRepository</span>
+        <span class="n">name</span>: <span class="s">kyverno</span>
+        <span class="n">namespace</span>: <span class="s">flux-system</span>
+  <span class="n">install</span>:
+    <span class="n">crds</span>: <span class="s">CreateReplace</span>
+    <span class="n">remediation</span>:
+      <span class="n">retries</span>: <span class="v">3</span>
+  <span class="n">upgrade</span>:
+    <span class="n">crds</span>: <span class="s">CreateReplace</span>
+    <span class="n">remediation</span>:
+      <span class="n">retries</span>: <span class="v">3</span>
+  <span class="n">valuesFrom</span>:
+    <span class="c"># Base values</span>
+    - <span class="n">kind</span>: <span class="s">ConfigMap</span>
+      <span class="n">name</span>: <span class="s">kyverno-values</span>
+    <span class="c"># Environment-specific override (staging: Audit, prod: Enforce)</span>
+    - <span class="n">kind</span>: <span class="s">ConfigMap</span>
+      <span class="n">name</span>: <span class="s">kyverno-values-env</span>
+      <span class="n">optional</span>: <span class="k">true</span>
+  <span class="n">values</span>:
+    <span class="n">admissionController</span>:
+      <span class="n">replicas</span>: <span class="v">3</span>
+    <span class="n">backgroundController</span>:
+      <span class="n">replicas</span>: <span class="v">2</span>
+    <span class="n">config</span>:
+      <span class="n">resourceFiltersExcludeNamespaces</span>:
+        - <span class="s">kube-system</span>
+        - <span class="s">kyverno</span>
+        - <span class="s">flux-system</span>
+      <span class="n">webhookTimeout</span>: <span class="v">10</span>
+    <span class="n">features</span>:
+      <span class="n">policyExceptions</span>:
+        <span class="n">enabled</span>: <span class="k">true</span>
+        <span class="n">namespace</span>: <span class="s">kyverno</span></pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">d2-infra/components/kyverno/kustomization.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="c"># Kustomization apply policies SAU KHI Kyverno engine ready</span>
+<span class="n">apiVersion</span>: <span class="s">kustomize.toolkit.fluxcd.io/v1</span>
+<span class="n">kind</span>: <span class="s">Kustomization</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">kyverno-policies</span>
+  <span class="n">namespace</span>: <span class="s">flux-system</span>
+<span class="n">spec</span>:
+  <span class="n">interval</span>: <span class="s">10m</span>
+  <span class="n">dependsOn</span>:
+    - <span class="n">name</span>: <span class="acc">kyverno</span>    <span class="c"># Wait for Kyverno HelmRelease ready</span>
+  <span class="n">sourceRef</span>:
+    <span class="n">kind</span>: <span class="s">OCIRepository</span>
+    <span class="n">name</span>: <span class="s">d2-infra</span>
+  <span class="n">path</span>: <span class="s">"./components/kyverno/policies"</span>
+  <span class="n">prune</span>: <span class="k">true</span>
+  <span class="n">wait</span>: <span class="k">true</span></pre>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 01c: GENERIC HELM CHART -->
+<div class="section" id="generic-helm-chart">
+  <div class="section-header">
+    <span class="section-num">01c — D2-APPS (THỰC TẾ)</span>
+    <h2>d2-apps — ResourceSet delivers apps, NOT manual HelmRelease</h2>
+  </div>
+
+  <p>Sau khi đọc code thực tế tại <code>d2-fleet/tenants/apps.yaml</code>, pattern đúng là: <strong>d2-fleet dùng ResourceSet để deliver toàn bộ d2-apps</strong>. Dev team không tạo HelmRelease trực tiếp lên cluster — họ chỉ commit vào d2-apps repo, CI đóng gói thành OCI artifact per tenant, ResourceSet trong d2-fleet pull artifact đó xuống và reconcile qua Kustomization.</p>
+
+  <div class="callout key">
+    <span class="callout-icon">&#128273;</span>
+    <div class="callout-body">
+      <strong>Pattern thực tế từ code</strong>
+      Mỗi tenant (frontend, backend...) có OCI artifact riêng tại <code>oci://ghcr.io/org/d2-apps/&lt;&lt;tenant&gt;&gt;</code>. ResourceSet trong d2-fleet tạo <code>OCIRepository</code> + <code>Kustomization</code> per tenant — Kustomization trỏ vào path <code>./staging</code> hoặc <code>./production</code> bên trong artifact. d2-apps chứa HelmRelease YAML, nhưng chúng được reconcile bởi Kustomization từ d2-fleet, không phải apply trực tiếp.
+    </div>
+  </div>
+
+  <h3>d2-fleet/tenants/apps.yaml — Code thực tế</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">d2-fleet/tenants/apps.yaml (source of truth)</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">fluxcd.controlplane.io/v1</span>
+<span class="n">kind</span>: <span class="acc">ResourceSet</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">apps</span>
+  <span class="n">namespace</span>: <span class="s">flux-system</span>
+  <span class="n">annotations</span>:
+    <span class="n">fluxcd.controlplane.io/reconcileEvery</span>: <span class="s">"5m"</span>
+<span class="n">spec</span>:
+  <span class="c"># Chờ infra (Kyverno, cert-manager...) sẵn sàng trước</span>
+  <span class="n">dependsOn</span>:
+    - <span class="n">apiVersion</span>: <span class="s">kustomize.toolkit.fluxcd.io/v1</span>
+      <span class="n">kind</span>: <span class="s">Kustomization</span>
+      <span class="n">name</span>: <span class="s">infra-configs</span>
+      <span class="n">namespace</span>: <span class="s">monitoring</span>
+      <span class="n">ready</span>: <span class="k">true</span>
+
+  <span class="c"># Mỗi tenant là một entry — CI inject tag + environment</span>
+  <span class="n">inputs</span>:
+    - <span class="n">tenant</span>: <span class="s">"frontend"</span>
+      <span class="n">tag</span>: <span class="s">"${ARTIFACT_TAG}"</span>
+      <span class="n">environment</span>: <span class="s">"${ENVIRONMENT}"</span>
+      <span class="n">artifactSubjectWorkflow</span>: <span class="s">"${ARTIFACT_SUBJECT_WORKFLOW}"</span>
+      <span class="n">artifactSubjectGitRef</span>: <span class="s">"${ARTIFACT_SUBJECT_GIT_REF}"</span>
+    - <span class="n">tenant</span>: <span class="s">"backend"</span>
+      <span class="n">tag</span>: <span class="s">"${ARTIFACT_TAG}"</span>
+      <span class="n">environment</span>: <span class="s">"${ENVIRONMENT}"</span>
+      <span class="n">artifactSubjectWorkflow</span>: <span class="s">"${ARTIFACT_SUBJECT_WORKFLOW}"</span>
+      <span class="n">artifactSubjectGitRef</span>: <span class="s">"${ARTIFACT_SUBJECT_GIT_REF}"</span>
+
+  <span class="n">resources</span>:
+    <span class="c"># 1. Namespace</span>
+    - <span class="n">apiVersion</span>: <span class="s">v1</span>
+      <span class="n">kind</span>: <span class="s">Namespace</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">"&lt;&lt; inputs.tenant &gt;&gt;"</span>
+        <span class="n">labels</span>:
+          <span class="n">toolkit.fluxcd.io/role</span>: <span class="s">"tenant"</span>
+
+    <span class="c"># 2. ConfigMap copy từ flux-system (runtime info: cluster name, env)</span>
+    - <span class="n">apiVersion</span>: <span class="s">v1</span>
+      <span class="n">kind</span>: <span class="s">ConfigMap</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">flux-runtime-info</span>
+        <span class="n">namespace</span>: <span class="s">"&lt;&lt; inputs.tenant &gt;&gt;"</span>
+        <span class="n">annotations</span>:
+          <span class="acc">fluxcd.controlplane.io/copyFrom</span>: <span class="s">"flux-system/flux-runtime-info"</span>
+          <span class="n">reconcile.fluxcd.io/watch</span>: <span class="s">Enabled</span>
+
+    <span class="c"># 3. Secret copy (ghcr pull secret) — KHÔNG dùng Kyverno clone!</span>
+    - <span class="n">apiVersion</span>: <span class="s">v1</span>
+      <span class="n">kind</span>: <span class="s">Secret</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">ghcr-auth</span>
+        <span class="n">namespace</span>: <span class="s">"&lt;&lt; inputs.tenant &gt;&gt;"</span>
+        <span class="n">annotations</span>:
+          <span class="acc">fluxcd.controlplane.io/copyFrom</span>: <span class="s">"flux-system/ghcr-auth"</span>
+      <span class="n">type</span>: <span class="s">kubernetes.io/dockerconfigjson</span>
+
+    <span class="c"># 4. ServiceAccount cho Flux với imagePullSecrets</span>
+    - <span class="n">apiVersion</span>: <span class="s">v1</span>
+      <span class="n">kind</span>: <span class="s">ServiceAccount</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">flux</span>
+        <span class="n">namespace</span>: <span class="s">"&lt;&lt; inputs.tenant &gt;&gt;"</span>
+      <span class="n">imagePullSecrets</span>:
+        - <span class="n">name</span>: <span class="s">ghcr-auth</span>
+
+    <span class="c"># 5. RoleBinding: flux SA → cluster admin (namespace-scoped)</span>
+    - <span class="n">apiVersion</span>: <span class="s">rbac.authorization.k8s.io/v1</span>
+      <span class="n">kind</span>: <span class="s">RoleBinding</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">flux</span>
+        <span class="n">namespace</span>: <span class="s">"&lt;&lt; inputs.tenant &gt;&gt;"</span>
+      <span class="n">roleRef</span>:
+        <span class="n">apiGroup</span>: <span class="s">rbac.authorization.k8s.io</span>
+        <span class="n">kind</span>: <span class="s">ClusterRole</span>
+        <span class="n">name</span>: <span class="s">admin</span>
+      <span class="n">subjects</span>:
+        - <span class="n">kind</span>: <span class="s">ServiceAccount</span>
+          <span class="n">name</span>: <span class="s">flux</span>
+          <span class="n">namespace</span>: <span class="s">"&lt;&lt; inputs.tenant &gt;&gt;"</span>
+
+    <span class="c"># 6. OCIRepository per tenant — verify Cosign signature</span>
+    - <span class="n">apiVersion</span>: <span class="s">source.toolkit.fluxcd.io/v1</span>
+      <span class="n">kind</span>: <span class="s">OCIRepository</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">apps</span>
+        <span class="n">namespace</span>: <span class="s">"&lt;&lt; inputs.tenant &gt;&gt;"</span>
+      <span class="n">spec</span>:
+        <span class="n">interval</span>: <span class="s">5m</span>
+        <span class="n">serviceAccountName</span>: <span class="s">flux</span>
+        <span class="n">url</span>: <span class="acc">"oci://ghcr.io/your-org/d2-apps/&lt;&lt; inputs.tenant &gt;&gt;"</span>
+        <span class="n">ref</span>:
+          <span class="n">tag</span>: <span class="s">"&lt;&lt; inputs.tag &gt;&gt;"</span>
+        <span class="n">verify</span>:
+          <span class="n">provider</span>: <span class="s">cosign</span>
+          <span class="n">matchOIDCIdentity</span>:
+            - <span class="n">issuer</span>: <span class="s">^https://token\.actions\.githubusercontent\.com$</span>
+              <span class="n">subject</span>: <span class="s">^https://github\.com/your-org/d2-apps/\.github/workflows/&lt;&lt; inputs.artifactSubjectWorkflow &gt;&gt;\.yaml@&lt;&lt; inputs.artifactSubjectGitRef &gt;&gt;$</span>
+
+    <span class="c"># 7. Kustomization: reconcile path ./staging hoặc ./production từ artifact</span>
+    - <span class="n">apiVersion</span>: <span class="s">kustomize.toolkit.fluxcd.io/v1</span>
+      <span class="n">kind</span>: <span class="s">Kustomization</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">apps</span>
+        <span class="n">namespace</span>: <span class="s">"&lt;&lt; inputs.tenant &gt;&gt;"</span>
+      <span class="n">spec</span>:
+        <span class="n">targetNamespace</span>: <span class="s">"&lt;&lt; inputs.tenant &gt;&gt;"</span>
+        <span class="n">serviceAccountName</span>: <span class="s">flux</span>
+        <span class="n">interval</span>: <span class="s">30m</span>
+        <span class="n">retryInterval</span>: <span class="s">5m</span>
+        <span class="n">wait</span>: <span class="k">true</span>
+        <span class="n">timeout</span>: <span class="s">5m</span>
+        <span class="n">sourceRef</span>:
+          <span class="n">kind</span>: <span class="s">OCIRepository</span>
+          <span class="n">name</span>: <span class="s">apps</span>
+        <span class="n">path</span>: <span class="acc">"./ &lt;&lt; inputs.environment &gt;&gt;"</span>   <span class="c"># ./staging hoặc ./production</span>
+        <span class="n">prune</span>: <span class="k">true</span>
+        <span class="n">postBuild</span>:
+          <span class="n">substituteFrom</span>:
+            - <span class="n">kind</span>: <span class="s">ConfigMap</span>
+              <span class="n">name</span>: <span class="s">flux-runtime-info</span>  <span class="c"># inject cluster name, env vào manifests</span></pre>
+  </div>
+
+  <h3>d2-apps — Structure thực tế (base + env overlays)</h3>
+  <p>d2-apps vẫn dùng Kustomize base/overlay bên trong, nhưng chúng được package thành OCI artifact và Kustomization từ d2-fleet chọn path <code>./staging</code> hay <code>./production</code>. Dev team không cần biết Flux internals — họ chỉ cần biết cấu trúc thư mục này.</p>
+  <div class="file-tree">
+<span class="ft-dir">d2-apps/components/</span><br>
+├── <span class="ft-dir">frontend/</span>                    <span class="ft-comment">← tenant name khớp với inputs.tenant</span><br>
+│   ├── <span class="ft-dir">base/</span><br>
+│   │   ├── <span class="ft-file">kustomization.yaml</span><br>
+│   │   ├── <span class="ft-important">helmrelease-frontend.yaml</span>   <span class="ft-comment">← HelmRelease, OCIRepository</span><br>
+│   │   └── <span class="ft-file">helmrelease-redis.yaml</span><br>
+│   ├── <span class="ft-dir">staging/</span>                  <span class="ft-comment">← path được chọn khi environment=staging</span><br>
+│   │   ├── <span class="ft-file">kustomization.yaml</span>      <span class="ft-comment">← include base + patches</span><br>
+│   │   └── <span class="ft-file">values-patch.yaml</span>       <span class="ft-comment">← replica=1, resources nhỏ hơn</span><br>
+│   └── <span class="ft-dir">production/</span>               <span class="ft-comment">← path được chọn khi environment=production</span><br>
+│       ├── <span class="ft-file">kustomization.yaml</span><br>
+│       └── <span class="ft-file">values-patch.yaml</span>       <span class="ft-comment">← HPA, PDB, multi-zone</span><br>
+└── <span class="ft-dir">backend/</span><br>
+    ├── <span class="ft-dir">base/</span><br>
+    ├── <span class="ft-dir">staging/</span><br>
+    └── <span class="ft-dir">production/</span>
+  </div>
+
+  <div class="callout info">
+    <span class="callout-icon">&#8505;&#65039;</span>
+    <div class="callout-body">
+      <strong>copyFrom — thay cho Kyverno clone</strong>
+      Annotation <code>fluxcd.controlplane.io/copyFrom: "flux-system/ghcr-auth"</code> trong ResourceSet tự động copy Secret/ConfigMap từ namespace nguồn sang namespace tenant. Đây là built-in feature của Flux Operator, không cần Kyverno generate policy để clone secrets nữa.
+    </div>
+  </div>
+
+  <div class="divider" style="margin: 28px 0;"></div>
+
+  <h3>d2-infra — Add-ons stack đầy đủ</h3>
+  <p>Ngoài Kyverno, một production d2-infra stack cần thêm <strong>External Secrets, logging, và secret management</strong>. Dưới đây là toàn bộ stack với đúng <code>dependsOn</code> ordering:</p>
+
+  <div class="file-tree">
+<span class="ft-dir">d2-infra/components/</span><br>
+├── <span class="ft-dir">cert-manager/</span>              <span class="ft-comment">← CRDs trước, controllers sau</span><br>
+│   ├── <span class="ft-dir">crds/</span><br>
+│   └── <span class="ft-dir">controllers/</span><br>
+├── <span class="ft-dir">kyverno/</span>                   <span class="ft-comment">← admission controller</span><br>
+│   ├── <span class="ft-dir">controllers/</span><br>
+│   └── <span class="ft-dir">policies/</span><br>
+├── <span class="ft-important">external-secrets/</span>          <span class="ft-comment">← sync secrets từ AWS SM / GCP SM</span><br>
+│   ├── <span class="ft-dir">controllers/</span><br>
+│   └── <span class="ft-dir">configs/</span>            <span class="ft-comment">← ClusterSecretStore per cloud</span><br>
+├── <span class="ft-important">victoria-metrics/</span>          <span class="ft-comment">← metrics storage</span><br>
+├── <span class="ft-important">victoria-logs/</span>             <span class="ft-comment">← log storage (thay Loki)</span><br>
+├── <span class="ft-important">vector/</span>                    <span class="ft-comment">← log shipper (thay Fluentd/Filebeat)</span><br>
+├── <span class="ft-dir">ingress-nginx/</span><br>
+└── <span class="ft-dir">kube-prometheus-stack/</span>
+  </div>
+
+  <h3>External Secrets Operator — trong d2-infra</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">d2-infra/components/external-secrets/controllers/helmrelease.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="c"># CRDs install trước</span>
+<span class="n">apiVersion</span>: <span class="s">helm.toolkit.fluxcd.io/v2</span>
+<span class="n">kind</span>: <span class="s">HelmRelease</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">external-secrets</span>
+  <span class="n">namespace</span>: <span class="s">external-secrets</span>
+<span class="n">spec</span>:
+  <span class="n">interval</span>: <span class="s">1h</span>
+  <span class="n">chart</span>:
+    <span class="n">spec</span>:
+      <span class="n">chart</span>: <span class="s">external-secrets</span>
+      <span class="n">version</span>: <span class="s">"0.x"</span>
+      <span class="n">sourceRef</span>:
+        <span class="n">kind</span>: <span class="s">HelmRepository</span>
+        <span class="n">name</span>: <span class="s">external-secrets</span>
+        <span class="n">namespace</span>: <span class="s">flux-system</span>
+  <span class="n">install</span>:
+    <span class="n">crds</span>: <span class="s">CreateReplace</span>
+  <span class="n">values</span>:
+    <span class="n">installCRDs</span>: <span class="k">true</span>
+    <span class="n">serviceAccount</span>:
+      <span class="n">annotations</span>:
+        <span class="c"># EKS: IRSA để ESO có quyền đọc AWS Secrets Manager</span>
+        <span class="n">eks.amazonaws.com/role-arn</span>: <span class="s">"arn:aws:iam::ACCOUNT:role/external-secrets"</span>
+        <span class="c"># GKE: Workload Identity</span>
+        <span class="c"># iam.gke.io/gcp-service-account: "eso@project.iam.gserviceaccount.com"</span></pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">d2-infra/components/external-secrets/configs/cluster-secret-store.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="c"># ClusterSecretStore cho AWS Secrets Manager (EKS)</span>
+<span class="n">apiVersion</span>: <span class="s">external-secrets.io/v1beta1</span>
+<span class="n">kind</span>: <span class="acc">ClusterSecretStore</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">aws-secrets-manager</span>
+<span class="n">spec</span>:
+  <span class="n">provider</span>:
+    <span class="n">aws</span>:
+      <span class="n">service</span>: <span class="s">SecretsManager</span>
+      <span class="n">region</span>: <span class="s">ap-southeast-1</span>
+      <span class="n">auth</span>:
+        <span class="n">jwt</span>:
+          <span class="n">serviceAccountRef</span>:
+            <span class="n">name</span>: <span class="s">external-secrets</span>
+            <span class="n">namespace</span>: <span class="s">external-secrets</span>
+---
+<span class="c"># GCP Secret Manager (GKE)</span>
+<span class="n">apiVersion</span>: <span class="s">external-secrets.io/v1beta1</span>
+<span class="n">kind</span>: <span class="acc">ClusterSecretStore</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">gcp-secret-manager</span>
+<span class="n">spec</span>:
+  <span class="n">provider</span>:
+    <span class="n">gcpsm</span>:
+      <span class="n">projectID</span>: <span class="s">your-project-id</span>
+      <span class="n">auth</span>:
+        <span class="n">workloadIdentity</span>:
+          <span class="n">clusterLocation</span>: <span class="s">asia-southeast1</span>
+          <span class="n">clusterName</span>: <span class="s">your-cluster</span>
+          <span class="n">serviceAccountRef</span>:
+            <span class="n">name</span>: <span class="s">external-secrets</span>
+            <span class="n">namespace</span>: <span class="s">external-secrets</span></pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">d2-apps/components/backend/base/external-secret.yaml (trong d2-apps)</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="c"># Dev team dùng ExternalSecret — namespace-scoped, không cần cluster admin</span>
+<span class="n">apiVersion</span>: <span class="s">external-secrets.io/v1beta1</span>
+<span class="n">kind</span>: <span class="acc">ExternalSecret</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">db-credentials</span>
+  <span class="n">namespace</span>: <span class="s">backend</span>
+<span class="n">spec</span>:
+  <span class="n">refreshInterval</span>: <span class="s">5m</span>
+  <span class="n">secretStoreRef</span>:
+    <span class="n">name</span>: <span class="acc">aws-secrets-manager</span>   <span class="c"># ClusterSecretStore từ d2-infra</span>
+    <span class="n">kind</span>: <span class="s">ClusterSecretStore</span>
+  <span class="n">target</span>:
+    <span class="n">name</span>: <span class="s">db-credentials</span>
+    <span class="n">creationPolicy</span>: <span class="s">Owner</span>
+  <span class="n">data</span>:
+    - <span class="n">secretKey</span>: <span class="s">DB_PASSWORD</span>
+      <span class="n">remoteRef</span>:
+        <span class="n">key</span>: <span class="s">production/backend/db</span>
+        <span class="n">property</span>: <span class="s">password</span>
+    - <span class="n">secretKey</span>: <span class="s">DB_HOST</span>
+      <span class="n">remoteRef</span>:
+        <span class="n">key</span>: <span class="s">production/backend/db</span>
+        <span class="n">property</span>: <span class="s">host</span></pre>
+  </div>
+
+  <h3>Victoria Logs + Vector — Logging Stack</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">d2-infra/components/victoria-logs/helmrelease.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">helm.toolkit.fluxcd.io/v2</span>
+<span class="n">kind</span>: <span class="s">HelmRelease</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">victoria-logs</span>
+  <span class="n">namespace</span>: <span class="s">monitoring</span>
+<span class="n">spec</span>:
+  <span class="n">interval</span>: <span class="s">1h</span>
+  <span class="n">chart</span>:
+    <span class="n">spec</span>:
+      <span class="n">chart</span>: <span class="s">victoria-logs-single</span>
+      <span class="n">version</span>: <span class="s">"0.x"</span>
+      <span class="n">sourceRef</span>:
+        <span class="n">kind</span>: <span class="s">HelmRepository</span>
+        <span class="n">name</span>: <span class="s">victoria-metrics</span>
+        <span class="n">namespace</span>: <span class="s">flux-system</span>
+  <span class="n">values</span>:
+    <span class="n">server</span>:
+      <span class="n">retentionPeriod</span>: <span class="s">"30d"</span>
+      <span class="n">resources</span>:
+        <span class="n">requests</span>: { <span class="n">cpu</span>: <span class="s">"200m"</span>, <span class="n">memory</span>: <span class="s">"512Mi"</span> }
+        <span class="n">limits</span>:   { <span class="n">cpu</span>: <span class="s">"1"</span>,     <span class="n">memory</span>: <span class="s">"2Gi"</span>    }
+      <span class="n">persistentVolume</span>:
+        <span class="n">enabled</span>: <span class="k">true</span>
+        <span class="n">size</span>: <span class="s">"50Gi"</span>
+        <span class="n">storageClassName</span>: <span class="s">"gp3"</span></pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">d2-infra/components/vector/helmrelease.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">helm.toolkit.fluxcd.io/v2</span>
+<span class="n">kind</span>: <span class="s">HelmRelease</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">vector</span>
+  <span class="n">namespace</span>: <span class="s">monitoring</span>
+<span class="n">spec</span>:
+  <span class="n">interval</span>: <span class="s">1h</span>
+  <span class="n">dependsOn</span>:
+    - <span class="n">name</span>: <span class="s">victoria-logs</span>    <span class="c"># Vector cần log sink sẵn sàng</span>
+      <span class="n">namespace</span>: <span class="s">monitoring</span>
+  <span class="n">chart</span>:
+    <span class="n">spec</span>:
+      <span class="n">chart</span>: <span class="s">vector</span>
+      <span class="n">version</span>: <span class="s">"0.x"</span>
+      <span class="n">sourceRef</span>:
+        <span class="n">kind</span>: <span class="s">HelmRepository</span>
+        <span class="n">name</span>: <span class="s">vector</span>
+        <span class="n">namespace</span>: <span class="s">flux-system</span>
+  <span class="n">values</span>:
+    <span class="n">role</span>: <span class="s">Agent</span>             <span class="c"># DaemonSet — collect từ mọi node</span>
+    <span class="n">customConfig</span>:
+      <span class="n">sources</span>:
+        <span class="n">kubernetes_logs</span>:
+          <span class="n">type</span>: <span class="s">kubernetes_logs</span>
+          <span class="n">auto_partial_merge</span>: <span class="k">true</span>
+      <span class="n">transforms</span>:
+        <span class="n">parse_and_enrich</span>:
+          <span class="n">type</span>: <span class="s">remap</span>
+          <span class="n">inputs</span>: [<span class="s">kubernetes_logs</span>]
+          <span class="n">source</span>: |
+            <span class="c"># Parse JSON logs nếu có</span>
+            .parsed, _err = parse_json(.message)
+            if _err == null { . = merge(., .parsed) }
+            <span class="c"># Enrich với cluster metadata</span>
+            .cluster = "${CLUSTER_NAME}"
+            .environment = "${ENVIRONMENT}"
+      <span class="n">sinks</span>:
+        <span class="n">victoria_logs</span>:
+          <span class="n">type</span>: <span class="s">elasticsearch</span>      <span class="c"># VictoriaLogs compatible API</span>
+          <span class="n">inputs</span>: [<span class="s">parse_and_enrich</span>]
+          <span class="n">endpoint</span>: <span class="s">"http://victoria-logs-victoria-logs-single.monitoring:9428"</span>
+          <span class="n">mode</span>: <span class="s">bulk</span>
+          <span class="n">api_version</span>: <span class="s">v8</span>
+          <span class="n">compression</span>: <span class="s">gzip</span></pre>
+  </div>
+
+  <h3>dependsOn ordering — toàn bộ d2-infra stack</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">d2-infra/components/infra-configs/kustomization.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="c"># Master Kustomization — đây là cái ResourceSet của d2-fleet dependsOn</span>
+<span class="n">apiVersion</span>: <span class="s">kustomize.toolkit.fluxcd.io/v1</span>
+<span class="n">kind</span>: <span class="s">Kustomization</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">infra-configs</span>
+  <span class="n">namespace</span>: <span class="s">monitoring</span>
+<span class="n">spec</span>:
+  <span class="n">interval</span>: <span class="s">10m</span>
+  <span class="c"># Boot order: CRDs → controllers → configs → apps</span>
+  <span class="n">dependsOn</span>:
+    - <span class="n">name</span>: <span class="acc">cert-manager</span>         <span class="c"># certs trước</span>
+      <span class="n">namespace</span>: <span class="s">cert-manager</span>
+    - <span class="n">name</span>: <span class="acc">kyverno</span>              <span class="c"># policies trước khi apps</span>
+      <span class="n">namespace</span>: <span class="s">kyverno</span>
+    - <span class="n">name</span>: <span class="acc">external-secrets</span>     <span class="c"># secrets operator trước apps</span>
+      <span class="n">namespace</span>: <span class="s">external-secrets</span>
+    - <span class="n">name</span>: <span class="acc">victoria-logs</span>        <span class="c"># log sink trước Vector</span>
+      <span class="n">namespace</span>: <span class="s">monitoring</span>
+    - <span class="n">name</span>: <span class="acc">vector</span>               <span class="c"># log agent sau sink</span>
+      <span class="n">namespace</span>: <span class="s">monitoring</span>
+    - <span class="n">name</span>: <span class="acc">ingress-nginx</span>
+      <span class="n">namespace</span>: <span class="s">ingress-nginx</span></pre>
+  </div>
+
+  <h3>Kyverno + External Secrets — ai enforce cái gì</h3>
+  <table class="compare-table">
+    <thead>
+      <tr><th>Concern</th><th class="col-c">Flux Operator (ResourceSet)</th><th class="col-b">External Secrets</th><th>Kyverno</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Pull secret sync</td><td class="col-c">copyFrom annotation native</td><td class="col-b">Không dùng</td><td>Không cần</td></tr>
+      <tr><td>App secrets (DB, API keys)</td><td class="col-c">Không liên quan</td><td class="col-b">ExternalSecret → K8s Secret</td><td>Validate ExternalSecret có store ref</td></tr>
+      <tr><td>Secret rotation</td><td class="col-c">Không liên quan</td><td class="col-b">refreshInterval tự động</td><td>Alert nếu Secret cũ (age policy)</td></tr>
+      <tr><td>Block plain Secret</td><td class="col-c">Không liên quan</td><td class="col-b">Không liên quan</td><td>Validate — disallow Secret tạo thủ công</td></tr>
+    </tbody>
+  </table>
+
+</div>
+
+
+
+
+
+<!-- SECTION 2: KIND BOOTSTRAP -->
+<div class="section" id="kind-bootstrap">
+  <div class="section-header">
+    <span class="section-num">02 — KIND</span>
+    <h2>Kind Cluster — Local Dev &amp; CI Bootstrap</h2>
+  </div>
+
+  <p>Dùng Kind để test toàn bộ stack locally trước khi push lên EKS/GKE. Kind config dưới đây mô phỏng production cluster với multiple nodes và port mapping.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">ci/kind-config.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">kind.x-k8s.io/v1alpha4</span>
+<span class="n">kind</span>: <span class="s">Cluster</span>
+<span class="n">name</span>: <span class="s">platform-local</span>
+<span class="n">nodes</span>:
+  - <span class="n">role</span>: <span class="s">control-plane</span>
+    <span class="n">kubeadmConfigPatches</span>:
+      - |
+        <span class="n">kind</span>: <span class="s">InitConfiguration</span>
+        <span class="n">nodeRegistration</span>:
+          <span class="n">kubeletExtraArgs</span>:
+            <span class="n">node-labels</span>: <span class="s">"ingress-ready=true"</span>
+    <span class="n">extraPortMappings</span>:
+      - <span class="n">containerPort</span>: <span class="v">80</span>
+        <span class="n">hostPort</span>: <span class="v">8080</span>
+      - <span class="n">containerPort</span>: <span class="v">443</span>
+        <span class="n">hostPort</span>: <span class="v">8443</span>
+
+  - <span class="n">role</span>: <span class="s">worker</span>  <span class="c"># simulates tenant workloads</span>
+  - <span class="n">role</span>: <span class="s">worker</span>  <span class="c"># simulates platform components</span>
+
+<span class="n">featureGates</span>:
+  <span class="n">ValidatingAdmissionPolicy</span>: <span class="k">true</span>   <span class="c"># K8s native admission</span>
+
+<span class="n">networking</span>:
+  <span class="n">podSubnet</span>: <span class="s">"10.244.0.0/16"</span>
+  <span class="n">serviceSubnet</span>: <span class="s">"10.96.0.0/16"</span></pre>
+  </div>
+
+  <h3>Bootstrap Script</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">ci/bootstrap.sh</span>
+      <span class="code-lang">bash</span>
+    </div>
+    <pre><span class="c">#!/usr/bin/env bash</span>
+<span class="k">set</span> -euo pipefail
+
+<span class="acc">echo</span> <span class="s">"==> Creating Kind cluster..."</span>
+kind create cluster --config=ci/kind-config.yaml --wait 60s
+
+<span class="acc">echo</span> <span class="s">"==> Installing Flux Operator (via Helm)..."</span>
+helm repo add controlplane https://controlplaneio-fluxcd.github.io/charts
+helm repo update
+
+helm upgrade --install flux-operator controlplane/flux-operator \
+  --namespace flux-system \
+  --create-namespace \
+  --wait
+
+<span class="acc">echo</span> <span class="s">"==> Deploying platform chart (staging mode)..."</span>
+helm upgrade --install platform ./platform-chart \
+  --namespace flux-system \
+  --create-namespace \
+  -f ./platform-chart/values.yaml \
+  -f ./platform-chart/values-staging.yaml \
+  <span class="c"># Override registry cho local Kind</span>
+  --set global.environment=local \
+  --set fluxOperator.instance.sync.kind=GitRepository \
+  --set fluxOperator.instance.sync.url=https://github.com/your-org/fleet.git \
+  --set policies.validationFailureAction=Audit \
+  --wait --timeout=10m
+
+<span class="acc">echo</span> <span class="s">"==> Waiting for Kyverno to be ready..."</span>
+kubectl wait --for=condition=Available \
+  deployment/kyverno-admission-controller \
+  -n kyverno --timeout=300s
+
+<span class="acc">echo</span> <span class="s">"==> Checking FluxReport..."</span>
+kubectl get fluxreport -n flux-system -o yaml
+
+<span class="acc">echo</span> <span class="s">"✅ Platform stack is ready!"</span></pre>
+  </div>
+
+  <div class="callout tip">
+    <span class="callout-icon">💡</span>
+    <div class="callout-body">
+      <strong>Local vs Production</strong>
+      Trên Kind, dùng <code>sync.kind: GitRepository</code> để test nhanh. Khi push lên EKS/GKE thực tế, switch sang <code>sync.kind: OCIRepository</code> — đây là sức mạnh của FluxInstance: chỉ cần thay 1 field.
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 3: FLUXINSTANCE + OCI -->
+<div class="section" id="fluxinstance">
+  <div class="section-header">
+    <span class="section-num">03 — FLUXINSTANCE</span>
+    <h2>FluxInstance — Lifecycle Management</h2>
+  </div>
+
+  <p>FluxInstance CR thay thế hoàn toàn <code>flux bootstrap</code>. Khi apply CR này, Flux Operator tự động deploy controllers, configure sync source, và từ đó Flux tự manage chính nó.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/flux-operator/fluxinstance.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">fluxcd.controlplane.io/v1</span>
+<span class="n">kind</span>: <span class="acc">FluxInstance</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">flux</span>
+  <span class="n">namespace</span>: <span class="s">flux-system</span>
+  <span class="n">annotations</span>:
+    <span class="n">fluxcd.controlplane.io/reconcileEvery</span>: <span class="s">"1h"</span>
+    <span class="n">fluxcd.controlplane.io/reconcileArtifactEvery</span>: <span class="s">"10m"</span>
+    <span class="n">fluxcd.controlplane.io/reconcileTimeout</span>: <span class="s">"5m"</span>
+<span class="n">spec</span>:
+  <span class="c"># ── Distribution ────────────────────────────────────</span>
+  <span class="n">distribution</span>:
+    <span class="n">version</span>: {{ <span class="s">.Values.fluxOperator.instance.distribution.version</span> | <span class="k">quote</span> }}
+    <span class="n">registry</span>: {{ <span class="s">.Values.fluxOperator.instance.distribution.registry</span> | <span class="k">quote</span> }}
+    <span class="n">artifact</span>: <span class="s">"oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests"</span>
+
+  <span class="c"># ── Components ──────────────────────────────────────</span>
+  <span class="n">components</span>:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+    - image-reflector-controller
+    - image-automation-controller
+
+  <span class="c"># ── Cluster config ──────────────────────────────────</span>
+  <span class="n">cluster</span>:
+    <span class="n">type</span>: <span class="s">kubernetes</span>
+    <span class="n">multitenant</span>: {{ <span class="s">.Values.fluxOperator.instance.multitenant</span> }}
+    <span class="n">networkPolicy</span>: {{ <span class="s">.Values.fluxOperator.instance.networkPolicy</span> }}
+    <span class="n">domain</span>: <span class="s">"cluster.local"</span>
+
+  <span class="c"># ── Sync source (OCI for prod, Git for local) ───────</span>
+  <span class="n">sync</span>:
+    <span class="n">kind</span>: {{ <span class="s">.Values.fluxOperator.instance.sync.kind</span> }}
+    <span class="n">url</span>: {{ <span class="s">.Values.fluxOperator.instance.sync.url</span> | <span class="k">quote</span> }}
+    <span class="n">ref</span>: {{ <span class="s">.Values.fluxOperator.instance.sync.ref</span> | <span class="k">quote</span> }}
+    <span class="n">path</span>: {{ <span class="s">.Values.fluxOperator.instance.sync.path</span> | <span class="k">quote</span> }}
+    <span class="n">pullSecret</span>: <span class="s">"flux-oci-auth"</span>   <span class="c"># ECR/GHCR credentials</span>
+
+  <span class="c"># ── Common metadata stamp ────────────────────────────</span>
+  <span class="n">commonMetadata</span>:
+    <span class="n">labels</span>:
+      <span class="n">managed-by</span>: <span class="s">"flux-operator"</span>
+      <span class="n">environment</span>: {{ <span class="s">.Values.global.environment</span> | <span class="k">quote</span> }}
+      <span class="n">cluster</span>: {{ <span class="s">.Values.global.clusterName</span> | <span class="k">quote</span> }}
+
+  <span class="c"># ── Resource limits for controllers ─────────────────</span>
+  <span class="n">kustomize</span>:
+    <span class="n">patches</span>:
+      <span class="c"># Exclude flux-system từ Kyverno webhook</span>
+      - <span class="n">target</span>:
+          <span class="n">kind</span>: <span class="s">Deployment</span>
+          <span class="n">namespace</span>: <span class="s">flux-system</span>
+        <span class="n">patch</span>: |
+          - op: add
+            path: /spec/template/metadata/labels/kyverno.io~1exclude
+            value: "true"</pre>
+  </div>
+
+  <div class="callout info">
+    <span class="callout-icon">ℹ️</span>
+    <div class="callout-body">
+      <strong>Staging vs Production tag</strong>
+      D2 reference arch dùng 2 OCI tags: <code>latest</code> cho staging (main branch commits), và <code>latest-stable</code> cho production (release tags). FluxInstance trên staging cluster trỏ vào <code>latest</code>, production trỏ vào <code>latest-stable</code> — không cần overlays.
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 4: GITLESS GITOPS -->
+<div class="section" id="gitless">
+  <div class="section-header">
+    <span class="section-num">04 — GITLESS GITOPS</span>
+    <h2>OCI Artifacts — Delivery Pipeline</h2>
+  </div>
+
+  <p>Trong Gitless GitOps, Git vẫn là source of truth cho code, nhưng <strong>delivery path không đi qua Git</strong>. CI pipeline build và push OCI artifacts lên registry — Flux pull từ đó. Git outages không block deployments.</p>
+
+  <div class="flow">
+    <div class="flow-step active">
+      <span class="flow-label">STEP 1</span>
+      <div class="flow-title">git push</div>
+      <div class="flow-desc">Developer push code/config lên GitHub</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step active2">
+      <span class="flow-label">STEP 2</span>
+      <div class="flow-title">CI Build</div>
+      <div class="flow-desc">GitHub Actions build image + package manifests</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step active3">
+      <span class="flow-label">STEP 3</span>
+      <div class="flow-title">flux push artifact</div>
+      <div class="flow-desc">Push signed OCI artifact lên GHCR/ECR</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step active4">
+      <span class="flow-label">STEP 4</span>
+      <div class="flow-title">OCIRepository poll</div>
+      <div class="flow-desc">Flux source-controller detect tag mới</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step active">
+      <span class="flow-label">STEP 5</span>
+      <div class="flow-title">Reconcile</div>
+      <div class="flow-desc">kustomize-controller apply manifests — Kyverno validate</div>
+    </div>
+  </div>
+
+  <h3>GitHub Actions — Build &amp; Push OCI Artifact</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">.github/workflows/push-artifact.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">name</span>: <span class="s">Build and Push OCI Artifact</span>
+<span class="n">on</span>:
+  <span class="n">push</span>:
+    <span class="n">branches</span>: [main]
+    <span class="n">tags</span>: [<span class="s">"v*"</span>]
+
+<span class="n">jobs</span>:
+  <span class="n">push-artifact</span>:
+    <span class="n">runs-on</span>: <span class="s">ubuntu-latest</span>
+    <span class="n">permissions</span>:
+      <span class="n">contents</span>: <span class="s">read</span>
+      <span class="n">packages</span>: <span class="s">write</span>
+      <span class="n">id-token</span>: <span class="acc">write</span>   <span class="c"># Keyless signing với Cosign OIDC</span>
+
+    <span class="n">steps</span>:
+      - <span class="n">uses</span>: <span class="s">actions/checkout@v4</span>
+
+      - <span class="n">name</span>: <span class="s">Install Flux CLI</span>
+        <span class="n">uses</span>: <span class="s">fluxcd/flux2/action@main</span>
+
+      - <span class="n">name</span>: <span class="s">Install Cosign</span>
+        <span class="n">uses</span>: <span class="s">sigstore/cosign-installer@main</span>
+
+      - <span class="n">name</span>: <span class="s">Login to GHCR</span>
+        <span class="n">uses</span>: <span class="s">docker/login-action@v3</span>
+        <span class="n">with</span>:
+          <span class="n">registry</span>: <span class="s">ghcr.io</span>
+          <span class="n">username</span>: <span class="s">${{ github.actor }}</span>
+          <span class="n">password</span>: <span class="s">${{ secrets.GITHUB_TOKEN }}</span>
+
+      - <span class="n">name</span>: <span class="s">Set OCI tag</span>
+        <span class="n">id</span>: <span class="s">meta</span>
+        <span class="n">run</span>: |
+          <span class="c"># main branch → latest tag</span>
+          <span class="c"># git tag → latest-stable + version tag</span>
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "tag=latest-stable" >> $GITHUB_OUTPUT
+            echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          else
+            echo "tag=latest" >> $GITHUB_OUTPUT
+          fi
+
+      - <span class="n">name</span>: <span class="s">Push Fleet manifest artifact</span>
+        <span class="n">run</span>: |
+          flux push artifact \
+            <span class="acc">oci://ghcr.io/your-org/fleet-manifests:${{ steps.meta.outputs.tag }}</span> \
+            --path="./clusters" \
+            --source="${{ github.server_url }}/${{ github.repository }}" \
+            --revision="${{ github.sha }}" \
+            --annotations="org.opencontainers.image.revision=${{ github.sha }}"
+
+      - <span class="n">name</span>: <span class="s">Sign artifact with Cosign (keyless)</span>
+        <span class="n">run</span>: |
+          cosign sign --yes \
+            ghcr.io/your-org/fleet-manifests:${{ steps.meta.outputs.tag }}
+          <span class="c"># Cosign dùng GitHub OIDC token — không cần long-lived key!</span>
+
+      - <span class="n">name</span>: <span class="s">Push versioned tag (release only)</span>
+        <span class="n">if</span>: <span class="s">startsWith(github.ref, 'refs/tags/')</span>
+        <span class="n">run</span>: |
+          flux tag artifact \
+            <span class="acc">oci://ghcr.io/your-org/fleet-manifests:latest</span> \
+            --tag ${{ steps.meta.outputs.version }}</pre>
+  </div>
+
+  <h3>OCIRepository + Cosign Verify trên cluster</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/flux-operator/ocirepository.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">source.toolkit.fluxcd.io/v1</span>
+<span class="n">kind</span>: <span class="s">OCIRepository</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">fleet-manifests</span>
+  <span class="n">namespace</span>: <span class="s">flux-system</span>
+<span class="n">spec</span>:
+  <span class="n">interval</span>: <span class="s">5m</span>
+  <span class="n">url</span>: <span class="acc">oci://ghcr.io/your-org/fleet-manifests</span>
+  <span class="n">ref</span>:
+    <span class="n">semver</span>: <span class="s">">=1.0.0"</span>  <span class="c"># hoặc tag: "latest-stable" cho production</span>
+  <span class="n">provider</span>: <span class="s">generic</span>
+  <span class="n">secretRef</span>:
+    <span class="n">name</span>: <span class="s">oci-auth</span>
+
+  <span class="c"># Verify Cosign signature trước khi apply!</span>
+  <span class="n">verify</span>:
+    <span class="n">provider</span>: <span class="acc">cosign</span>
+    <span class="n">matchOIDCIdentity</span>:
+      - <span class="n">issuer</span>: <span class="s">"https://token.actions.githubusercontent.com"</span>
+        <span class="n">subject</span>: <span class="s">"repo:your-org/fleet:ref:refs/heads/main"</span></pre>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 5: RESOURCESET TENANTS -->
+<div class="section" id="resourceset">
+  <div class="section-header">
+    <span class="section-num">05 — RESOURCESET</span>
+    <h2>ResourceSet — Tenant Provisioning</h2>
+  </div>
+
+  <p>ResourceSet là "Helm for Flux resources" — một template với inputs. Thay vì Kyverno generate SA/RoleBinding/NetworkPolicy, hoặc copy Kustomize overlays, bạn chỉ cần thêm tenant vào <code>values.yaml</code>.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/tenants/resourceset.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">fluxcd.controlplane.io/v1</span>
+<span class="n">kind</span>: <span class="acc">ResourceSet</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">tenant-provisioner</span>
+  <span class="n">namespace</span>: <span class="s">flux-system</span>
+  <span class="n">annotations</span>:
+    <span class="n">fluxcd.controlplane.io/reconcileEvery</span>: <span class="s">"10m"</span>
+<span class="n">spec</span>:
+  <span class="c"># Inputs đến từ Helm values — không hardcode!</span>
+  <span class="n">inputs</span>:
+    {{- <span class="k">range</span> <span class="s">.Values.tenants</span> }}
+    - <span class="n">team</span>: {{ <span class="s">.name</span> | <span class="k">quote</span> }}
+      <span class="n">repo</span>: {{ <span class="s">.repo</span> | <span class="k">quote</span> }}
+      <span class="n">branch</span>: {{ <span class="s">.branch</span> | <span class="k">quote</span> }}
+      <span class="n">quotaCpu</span>: {{ <span class="s">.quotaCpu</span> | <span class="k">quote</span> }}
+      <span class="n">quotaMemory</span>: {{ <span class="s">.quotaMemory</span> | <span class="k">quote</span> }}
+      <span class="n">environment</span>: {{ <span class="s">$.Values.global.environment</span> | <span class="k">quote</span> }}
+      <span class="n">costCenter</span>: {{ <span class="s">.costCenter</span> | <span class="k">quote</span> }}
+    {{- <span class="k">end</span> }}
+
+  <span class="c"># Template được render per-input</span>
+  <span class="n">resources</span>:
+    <span class="c"># 1. Namespace</span>
+    - <span class="n">apiVersion</span>: <span class="s">v1</span>
+      <span class="n">kind</span>: <span class="s">Namespace</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">"team-&lt;&lt; inputs.team &gt;&gt;"</span>
+        <span class="n">labels</span>:
+          <span class="n">toolkit.fluxcd.io/tenant</span>: <span class="s">"&lt;&lt; inputs.team &gt;&gt;"</span>
+          <span class="n">environment</span>: <span class="s">"&lt;&lt; inputs.environment &gt;&gt;"</span>
+          <span class="n">team</span>: <span class="s">"&lt;&lt; inputs.team &gt;&gt;"</span>
+          <span class="n">cost-center</span>: <span class="s">"&lt;&lt; inputs.costCenter &gt;&gt;"</span>
+
+    <span class="c"># 2. ServiceAccount cho Flux</span>
+    - <span class="n">apiVersion</span>: <span class="s">v1</span>
+      <span class="n">kind</span>: <span class="s">ServiceAccount</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">"flux-&lt;&lt; inputs.team &gt;&gt;"</span>
+        <span class="n">namespace</span>: <span class="s">"team-&lt;&lt; inputs.team &gt;&gt;"</span>
+
+    <span class="c"># 3. RoleBinding</span>
+    - <span class="n">apiVersion</span>: <span class="s">rbac.authorization.k8s.io/v1</span>
+      <span class="n">kind</span>: <span class="s">RoleBinding</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">"flux-reconciler"</span>
+        <span class="n">namespace</span>: <span class="s">"team-&lt;&lt; inputs.team &gt;&gt;"</span>
+      <span class="n">roleRef</span>:
+        <span class="n">apiGroup</span>: <span class="s">rbac.authorization.k8s.io</span>
+        <span class="n">kind</span>: <span class="s">ClusterRole</span>
+        <span class="n">name</span>: <span class="s">cluster-admin</span>
+      <span class="n">subjects</span>:
+        - <span class="n">kind</span>: <span class="s">ServiceAccount</span>
+          <span class="n">name</span>: <span class="s">"flux-&lt;&lt; inputs.team &gt;&gt;"</span>
+          <span class="n">namespace</span>: <span class="s">"team-&lt;&lt; inputs.team &gt;&gt;"</span>
+
+    <span class="c"># 4. ResourceQuota</span>
+    - <span class="n">apiVersion</span>: <span class="s">v1</span>
+      <span class="n">kind</span>: <span class="s">ResourceQuota</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">team-quota</span>
+        <span class="n">namespace</span>: <span class="s">"team-&lt;&lt; inputs.team &gt;&gt;"</span>
+      <span class="n">spec</span>:
+        <span class="n">hard</span>:
+          <span class="n">requests.cpu</span>: <span class="s">"&lt;&lt; inputs.quotaCpu &gt;&gt;"</span>
+          <span class="n">requests.memory</span>: <span class="s">"&lt;&lt; inputs.quotaMemory &gt;&gt;"</span>
+
+    <span class="c"># 5. NetworkPolicy default-deny</span>
+    - <span class="n">apiVersion</span>: <span class="s">networking.k8s.io/v1</span>
+      <span class="n">kind</span>: <span class="s">NetworkPolicy</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">default-deny</span>
+        <span class="n">namespace</span>: <span class="s">"team-&lt;&lt; inputs.team &gt;&gt;"</span>
+      <span class="n">spec</span>:
+        <span class="n">podSelector</span>: {}
+        <span class="n">policyTypes</span>: [<span class="s">"Ingress"</span>, <span class="s">"Egress"</span>]
+
+    <span class="c"># 6. OCIRepository (Gitless delivery cho tenant app!)</span>
+    - <span class="n">apiVersion</span>: <span class="s">source.toolkit.fluxcd.io/v1</span>
+      <span class="n">kind</span>: <span class="s">OCIRepository</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">"&lt;&lt; inputs.team &gt;&gt;-apps"</span>
+        <span class="n">namespace</span>: <span class="s">"team-&lt;&lt; inputs.team &gt;&gt;"</span>
+      <span class="n">spec</span>:
+        <span class="n">interval</span>: <span class="s">5m</span>
+        <span class="n">url</span>: <span class="s">"oci://ghcr.io/your-org/&lt;&lt; inputs.team &gt;&gt;-apps"</span>
+        <span class="n">ref</span>:
+          <span class="n">semver</span>: <span class="s">">=1.0.0"</span>
+        <span class="n">provider</span>: <span class="s">generic</span>
+        <span class="n">secretRef</span>:
+          <span class="n">name</span>: <span class="s">oci-auth</span>
+
+    <span class="c"># 7. Kustomization với serviceAccountName (multitenant lockdown)</span>
+    - <span class="n">apiVersion</span>: <span class="s">kustomize.toolkit.fluxcd.io/v1</span>
+      <span class="n">kind</span>: <span class="s">Kustomization</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">"&lt;&lt; inputs.team &gt;&gt;-apps"</span>
+        <span class="n">namespace</span>: <span class="s">"team-&lt;&lt; inputs.team &gt;&gt;"</span>
+      <span class="n">spec</span>:
+        <span class="n">interval</span>: <span class="s">10m</span>
+        <span class="acc">serviceAccountName</span>: <span class="s">"flux-&lt;&lt; inputs.team &gt;&gt;"</span>
+        <span class="n">sourceRef</span>:
+          <span class="n">kind</span>: <span class="s">OCIRepository</span>
+          <span class="n">name</span>: <span class="s">"&lt;&lt; inputs.team &gt;&gt;-apps"</span>
+        <span class="n">path</span>: <span class="s">"./deploy"</span>
+        <span class="n">prune</span>: <span class="k">true</span>
+        <span class="n">wait</span>: <span class="k">true</span></pre>
+  </div>
+
+  <div class="callout tip">
+    <span class="callout-icon">💡</span>
+    <div class="callout-body">
+      <strong>Onboard tenant mới</strong>
+      Chỉ cần thêm vào <code>tenants:</code> trong <code>values.yaml</code>, chạy <code>helm upgrade</code> — ResourceSet tự động tạo toàn bộ Namespace, SA, RoleBinding, ResourceQuota, NetworkPolicy, OCIRepository, Kustomization. Không cần Kyverno generate, không cần copy thư mục overlay.
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 6: EPHEMERAL ENVIRONMENTS -->
+<div class="section" id="ephemeral">
+  <div class="section-header">
+    <span class="section-num">06 — EPHEMERAL ENVS</span>
+    <h2>ResourceSetInputProvider — GitHub PR Environments</h2>
+  </div>
+
+  <p>Đây là killer feature của Flux Operator: mỗi khi developer gắn label <code>deploy/flux-preview</code> lên một GitHub PR, Flux Operator tự động deploy một instance của app đó vào preview namespace. Khi PR merge hoặc close, instance bị xóa.</p>
+
+  <div class="phases">
+    <div class="phase">
+      <span class="phase-num">PR OPEN</span>
+      <div class="phase-body">
+        <div class="phase-title">Developer mở PR, gắn label <code>deploy/flux-preview</code></div>
+        <div class="phase-desc">CI build image, tag theo commit SHA. ResourceSetInputProvider poll GitHub API mỗi 30s.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="phase-num">DETECT</span>
+      <div class="phase-body">
+        <div class="phase-title">Flux Operator detect PR mới qua label filter</div>
+        <div class="phase-desc">ResourceSetInputProvider trả về: PR number, branch, commit SHA, author.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="phase-num">DEPLOY</span>
+      <div class="phase-body">
+        <div class="phase-title">ResourceSet render template với PR inputs</div>
+        <div class="phase-desc">Tạo HelmRelease với image tag = commit SHA, deploy vào <code>app-preview</code> namespace.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="phase-num">UPDATE</span>
+      <div class="phase-body">
+        <div class="phase-title">Mỗi push lên PR branch → HelmRelease tự upgrade</div>
+        <div class="phase-desc">Kyverno validate mỗi resource được apply — Audit mode cho preview envs.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="phase-num">CLEANUP</span>
+      <div class="phase-body">
+        <div class="phase-title">PR merged/closed → HelmRelease bị xóa tự động</div>
+        <div class="phase-desc">ResourceSet prune xóa tất cả resources. Không cần manual cleanup.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>ResourceSetInputProvider — GitHub PR Scanner</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/tenants/ephemeral-envs.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="c"># ── Namespace cho preview environments ──────────────</span>
+<span class="n">apiVersion</span>: <span class="s">v1</span>
+<span class="n">kind</span>: <span class="s">Namespace</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: {{ <span class="s">.Values.ephemeralEnvs.namespace</span> | <span class="k">quote</span> }}
+---
+<span class="c"># ── ServiceAccount scoped vào preview namespace ──────</span>
+<span class="n">apiVersion</span>: <span class="s">v1</span>
+<span class="n">kind</span>: <span class="s">ServiceAccount</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">flux-preview</span>
+  <span class="n">namespace</span>: {{ <span class="s">.Values.ephemeralEnvs.namespace</span> | <span class="k">quote</span> }}
+---
+<span class="n">apiVersion</span>: <span class="s">rbac.authorization.k8s.io/v1</span>
+<span class="n">kind</span>: <span class="s">RoleBinding</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">flux-preview</span>
+  <span class="n">namespace</span>: {{ <span class="s">.Values.ephemeralEnvs.namespace</span> | <span class="k">quote</span> }}
+<span class="n">roleRef</span>:
+  <span class="n">apiGroup</span>: <span class="s">rbac.authorization.k8s.io</span>
+  <span class="n">kind</span>: <span class="s">ClusterRole</span>
+  <span class="n">name</span>: <span class="s">admin</span>
+<span class="n">subjects</span>:
+  - <span class="n">kind</span>: <span class="s">ServiceAccount</span>
+    <span class="n">name</span>: <span class="s">flux-preview</span>
+    <span class="n">namespace</span>: {{ <span class="s">.Values.ephemeralEnvs.namespace</span> | <span class="k">quote</span> }}
+---
+<span class="c"># ── ResourceSetInputProvider: scan GitHub PRs ────────</span>
+<span class="n">apiVersion</span>: <span class="s">fluxcd.controlplane.io/v1</span>
+<span class="n">kind</span>: <span class="acc">ResourceSetInputProvider</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">github-pr-scanner</span>
+  <span class="n">namespace</span>: {{ <span class="s">.Values.ephemeralEnvs.namespace</span> | <span class="k">quote</span> }}
+<span class="n">spec</span>:
+  <span class="n">type</span>: <span class="acc">GitHubPullRequest</span>
+  <span class="n">interval</span>: <span class="s">30s</span>        <span class="c"># Poll mỗi 30 giây</span>
+  <span class="n">url</span>: <span class="s">"https://github.com/{{ .Values.ephemeralEnvs.github.org }}/{{ .Values.ephemeralEnvs.github.repo }}"</span>
+  <span class="n">filter</span>:
+    <span class="n">labels</span>: [{{ <span class="s">.Values.ephemeralEnvs.github.labelFilter</span> | <span class="k">quote</span> }}]
+  <span class="n">secretRef</span>:
+    <span class="n">name</span>: <span class="s">github-auth</span>       <span class="c"># GitHub PAT hoặc GitHub App token</span>
+  <span class="c"># Inputs tự động inject từ PR metadata</span>
+  <span class="c"># inputs.number  = PR number (e.g. "42")</span>
+  <span class="c"># inputs.branch  = PR branch name</span>
+  <span class="c"># inputs.revision = commit SHA</span>
+  <span class="c"># inputs.author  = GitHub username</span>
+---
+<span class="c"># ── ResourceSet: render HelmRelease per PR ───────────</span>
+<span class="n">apiVersion</span>: <span class="s">fluxcd.controlplane.io/v1</span>
+<span class="n">kind</span>: <span class="acc">ResourceSet</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">pr-environments</span>
+  <span class="n">namespace</span>: {{ <span class="s">.Values.ephemeralEnvs.namespace</span> | <span class="k">quote</span> }}
+<span class="n">spec</span>:
+  <span class="c"># Link tới InputProvider trên — dynamic inputs từ PR</span>
+  <span class="n">inputsFrom</span>:
+    - <span class="n">kind</span>: <span class="s">ResourceSetInputProvider</span>
+      <span class="n">name</span>: <span class="s">github-pr-scanner</span>
+
+  <span class="n">resources</span>:
+    <span class="c"># HelmRelease per PR — image tag = commit SHA</span>
+    - <span class="n">apiVersion</span>: <span class="s">helm.toolkit.fluxcd.io/v2</span>
+      <span class="n">kind</span>: <span class="s">HelmRelease</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">"app-pr-&lt;&lt; inputs.number &gt;&gt;"</span>
+        <span class="n">namespace</span>: {{ <span class="s">.Values.ephemeralEnvs.namespace</span> | <span class="k">quote</span> }}
+      <span class="n">spec</span>:
+        <span class="n">interval</span>: <span class="s">1m</span>
+        <span class="n">serviceAccountName</span>: <span class="s">flux-preview</span>
+        <span class="n">chart</span>:
+          <span class="n">spec</span>:
+            <span class="n">chart</span>: <span class="s">app</span>
+            <span class="n">version</span>: <span class="s">"*"</span>
+            <span class="n">sourceRef</span>:
+              <span class="n">kind</span>: <span class="s">HelmRepository</span>
+              <span class="n">name</span>: <span class="s">app-charts</span>
+              <span class="n">namespace</span>: <span class="s">flux-system</span>
+        <span class="n">values</span>:
+          <span class="n">image</span>:
+            <span class="n">tag</span>: <span class="acc">"&lt;&lt; inputs.revision &gt;&gt;"</span>  <span class="c"># commit SHA!</span>
+          <span class="n">ingress</span>:
+            <span class="n">enabled</span>: <span class="k">true</span>
+            <span class="n">host</span>: <span class="s">"pr-&lt;&lt; inputs.number &gt;&gt;.{{ .Values.ephemeralEnvs.ingressDomain }}"</span>
+          <span class="n">env</span>: <span class="s">preview</span>
+          <span class="n">replicaCount</span>: <span class="v">1</span>   <span class="c"># minimal cho preview</span>
+        <span class="n">postRenderers</span>:
+          - <span class="n">kustomize</span>:
+              <span class="n">patches</span>:
+                <span class="c"># Inject PR metadata vào Pods</span>
+                - <span class="n">patch</span>: |
+                    <span class="n">apiVersion</span>: <span class="s">apps/v1</span>
+                    <span class="n">kind</span>: <span class="s">Deployment</span>
+                    <span class="n">metadata</span>:
+                      <span class="n">name</span>: <span class="s">app</span>
+                      <span class="n">annotations</span>:
+                        <span class="n">preview/pr-number</span>: <span class="s">"&lt;&lt; inputs.number &gt;&gt;"</span>
+                        <span class="n">preview/author</span>: <span class="s">"&lt;&lt; inputs.author &gt;&gt;"</span>
+                        <span class="n">preview/branch</span>: <span class="s">"&lt;&lt; inputs.branch &gt;&gt;"</span>
+                  <span class="n">target</span>: { <span class="n">kind</span>: <span class="s">Deployment</span> }</pre>
+  </div>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <div class="callout-body">
+      <strong>Kyverno + Ephemeral Envs</strong>
+      Cho preview envs, set <code>validationFailureAction: Audit</code> thay vì Enforce. PR environments thường dùng image mới nhất chưa pass full signing — Audit mode cho phép deploy trong khi vẫn track violations trong PolicyReport.
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 7: KYVERNO LAYERS -->
+<div class="section" id="kyverno">
+  <div class="section-header">
+    <span class="section-num">07 — KYVERNO</span>
+    <h2>Kyverno Policies — 4 Layers</h2>
+  </div>
+
+  <h3>Layer 1 — GitOps Enforcement</h3>
+  <p>Với Flux Operator + <code>multitenant: true</code>, cross-namespace references đã bị block native. Kyverno chỉ cần handle phần còn lại: block direct kubectl access.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/policies/gitops-enforcement.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">kyverno.io/v1</span>
+<span class="n">kind</span>: <span class="s">ClusterPolicy</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">block-direct-kubectl-prod</span>
+  <span class="n">annotations</span>:
+    <span class="n">policies.kyverno.io/category</span>: <span class="s">GitOps</span>
+<span class="n">spec</span>:
+  <span class="n">validationFailureAction</span>: {{ <span class="s">.Values.policies.validationFailureAction</span> }}
+  <span class="n">background</span>: <span class="k">false</span>
+  <span class="n">rules</span>:
+  - <span class="n">name</span>: <span class="s">only-flux-controllers</span>
+    <span class="n">match</span>:
+      <span class="n">any</span>:
+      - <span class="n">resources</span>:
+          <span class="n">kinds</span>: [<span class="s">"Deployment"</span>, <span class="s">"StatefulSet"</span>, <span class="s">"DaemonSet"</span>, <span class="s">"HelmRelease"</span>]
+          <span class="n">namespaces</span>: [{{ <span class="s">.Values.policies.gitopsEnforcement.productionNamespacePattern</span> | <span class="k">quote</span> }}]
+    <span class="n">exclude</span>:
+      <span class="n">any</span>:
+      - <span class="n">subjects</span>:
+        - { <span class="n">kind</span>: <span class="s">ServiceAccount</span>, <span class="n">name</span>: <span class="s">kustomize-controller</span>, <span class="n">namespace</span>: <span class="s">flux-system</span> }
+        - { <span class="n">kind</span>: <span class="s">ServiceAccount</span>, <span class="n">name</span>: <span class="s">helm-controller</span>, <span class="n">namespace</span>: <span class="s">flux-system</span> }
+        - { <span class="n">kind</span>: <span class="s">ServiceAccount</span>, <span class="n">name</span>: <span class="s">flux-operator</span>, <span class="n">namespace</span>: <span class="s">flux-system</span> }
+    <span class="n">validate</span>:
+      <span class="n">message</span>: <span class="s">"Direct changes blocked in production. Push to Git → OCI → Flux."</span>
+      <span class="n">deny</span>: {}
+
+  <span class="c"># Bắt buộc Kustomization/HelmRelease có serviceAccountName (multitenant)</span>
+  - <span class="n">name</span>: <span class="s">require-service-account</span>
+    <span class="n">match</span>:
+      <span class="n">any</span>:
+      - <span class="n">resources</span>:
+          <span class="n">kinds</span>: [<span class="s">"Kustomization"</span>, <span class="s">"HelmRelease"</span>]
+    <span class="n">exclude</span>:
+      <span class="n">any</span>:
+      - <span class="n">resources</span>:
+          <span class="n">namespaces</span>: [<span class="s">"flux-system"</span>]
+    <span class="n">validate</span>:
+      <span class="n">message</span>: <span class="s">"spec.serviceAccountName is required for multi-tenancy"</span>
+      <span class="n">pattern</span>:
+        <span class="n">spec</span>:
+          <span class="n">serviceAccountName</span>: <span class="s">"?*"</span></pre>
+  </div>
+
+  <h3>Layer 2 — Pod Security Baseline</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/policies/pod-security.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">kyverno.io/v1</span>
+<span class="n">kind</span>: <span class="s">ClusterPolicy</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">pod-security-baseline</span>
+  <span class="n">annotations</span>:
+    <span class="n">policies.kyverno.io/category</span>: <span class="s">Security</span>
+<span class="n">spec</span>:
+  <span class="n">validationFailureAction</span>: {{ <span class="s">.Values.policies.validationFailureAction</span> }}
+  <span class="n">background</span>: <span class="k">true</span>
+  <span class="n">rules</span>:
+  - <span class="n">name</span>: <span class="s">no-privileged</span>
+    <span class="n">match</span>:
+      <span class="n">any</span>:
+      - <span class="n">resources</span>:
+          <span class="n">kinds</span>: [<span class="s">"Pod"</span>]
+    <span class="n">exclude</span>:
+      <span class="n">any</span>:
+      - <span class="n">resources</span>:
+          <span class="n">namespaces</span>: [<span class="s">"kube-system"</span>, <span class="s">"kyverno"</span>, <span class="s">"flux-system"</span>]
+    <span class="n">validate</span>:
+      <span class="n">message</span>: <span class="s">"Privileged containers are not allowed"</span>
+      <span class="n">pattern</span>:
+        <span class="n">spec</span>:
+          <span class="n">containers</span>:
+          - =(securityContext):
+              =(privileged): <span class="s">"false"</span>
+              =(allowPrivilegeEscalation): <span class="s">"false"</span>
+
+  - <span class="n">name</span>: <span class="s">restrict-registries</span>
+    <span class="n">validate</span>:
+      <span class="n">message</span>: <span class="s">"Only ECR and Artifact Registry images allowed"</span>
+      <span class="n">deny</span>:
+        <span class="n">conditions</span>:
+          <span class="n">all</span>:
+          - <span class="n">key</span>: <span class="s">"{{ request.object.spec.containers[].image | @ }}"</span>
+            <span class="n">operator</span>: <span class="s">AnyNotIn</span>
+            <span class="n">value</span>:
+            {{- <span class="k">range</span> <span class="s">.Values.policies.podSecurity.allowedRegistries</span> }}
+            - {{ . | <span class="k">quote</span> }}
+            {{- <span class="k">end</span> }}</pre>
+  </div>
+
+  <h3>Layer 3 — Multi-tenancy Guardrails</h3>
+  <p>Với Flux Operator <code>multitenant: true</code>, Kyverno chỉ cần một policy nhẹ để verify labels đúng tenant:</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/policies/tenant-labels.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">kyverno.io/v1</span>
+<span class="n">kind</span>: <span class="s">ClusterPolicy</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">require-tenant-labels</span>
+<span class="n">spec</span>:
+  <span class="n">validationFailureAction</span>: {{ <span class="s">.Values.policies.validationFailureAction</span> }}
+  <span class="n">rules</span>:
+  - <span class="n">name</span>: <span class="s">check-cost-labels</span>
+    <span class="n">match</span>:
+      <span class="n">any</span>:
+      - <span class="n">resources</span>:
+          <span class="n">kinds</span>: [<span class="s">"Deployment"</span>, <span class="s">"StatefulSet"</span>]
+    <span class="n">exclude</span>:
+      <span class="n">any</span>:
+      - <span class="n">resources</span>:
+          <span class="n">namespaces</span>: [<span class="s">"flux-system"</span>, <span class="s">"kyverno"</span>, <span class="s">"kube-system"</span>]
+    <span class="n">validate</span>:
+      <span class="n">message</span>: <span class="s">"Required labels: {{ .Values.policies.costLabels.required | join \", \" }}"</span>
+      <span class="n">pattern</span>:
+        <span class="n">metadata</span>:
+          <span class="n">labels</span>:
+            <span class="n">team</span>: <span class="s">"?*"</span>
+            <span class="n">cost-center</span>: <span class="s">"?*"</span>
+            <span class="n">environment</span>: <span class="s">"?*"</span></pre>
+  </div>
+
+  <h3>Layer 4 — Policy Exception cho Preview Envs</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/policies/preview-exception.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="c"># PolicyException cho preview envs — tắt strict rules khi cần test</span>
+<span class="n">apiVersion</span>: <span class="s">kyverno.io/v2</span>
+<span class="n">kind</span>: <span class="acc">PolicyException</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">preview-env-exception</span>
+  <span class="n">namespace</span>: <span class="s">kyverno</span>
+<span class="n">spec</span>:
+  <span class="n">exceptions</span>:
+  - <span class="n">policyName</span>: <span class="s">restrict-registries</span>
+    <span class="n">ruleNames</span>: [<span class="s">"restrict-registries"</span>]
+  - <span class="n">policyName</span>: <span class="s">require-tenant-labels</span>
+    <span class="n">ruleNames</span>: [<span class="s">"check-cost-labels"</span>]
+  <span class="n">match</span>:
+    <span class="n">any</span>:
+    - <span class="n">resources</span>:
+        <span class="n">kinds</span>: [<span class="s">"Pod"</span>, <span class="s">"Deployment"</span>]
+        <span class="n">namespaces</span>: [<span class="s">"app-preview"</span>]</pre>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 8: FLUXREPORT -->
+<div class="section" id="fluxreport">
+  <div class="section-header">
+    <span class="section-num">08 — FLUXREPORT</span>
+    <h2>FluxReport — Built-in Observability</h2>
+  </div>
+
+  <p>FluxReport CR tổng hợp health status của toàn bộ cluster — tất cả Flux components, reconciliation status, drift detection — mà không cần setup thêm tool nào.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">Check FluxReport</span>
+      <span class="code-lang">bash</span>
+    </div>
+    <pre><span class="c"># Xem tổng quan cluster health</span>
+kubectl get fluxreport -n flux-system -o yaml
+
+<span class="c"># Output mẫu:</span>
+<span class="n">status</span>:
+  <span class="n">components</span>:
+    - <span class="n">name</span>: <span class="s">source-controller</span>
+      <span class="n">ready</span>: <span class="acc">true</span>
+      <span class="n">version</span>: <span class="s">v1.4.1</span>
+    - <span class="n">name</span>: <span class="s">kustomize-controller</span>
+      <span class="n">ready</span>: <span class="acc">true</span>
+      <span class="n">version</span>: <span class="s">v1.4.1</span>
+  <span class="n">reconcilers</span>:
+    - <span class="n">kind</span>: <span class="s">Kustomization</span>
+      <span class="n">stats</span>:
+        <span class="n">running</span>: <span class="v">8</span>
+        <span class="n">failing</span>: <span class="v">0</span>
+        <span class="n">suspended</span>: <span class="v">0</span>
+    - <span class="n">kind</span>: <span class="s">HelmRelease</span>
+      <span class="n">stats</span>:
+        <span class="n">running</span>: <span class="v">12</span>
+        <span class="n">failing</span>: <span class="acc3">1</span>   <span class="c"># ← phát hiện ngay</span>
+        <span class="n">suspended</span>: <span class="v">0</span>
+
+<span class="c"># Check PolicyReport (Kyverno violations)</span>
+kubectl get policyreport -A
+kubectl get clusterpolicyreport</pre>
+  </div>
+
+  <h3>Flux Notification — Alert khi có drift hoặc violation</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/flux-operator/notifications.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="c"># Provider: Slack</span>
+<span class="n">apiVersion</span>: <span class="s">notification.toolkit.fluxcd.io/v1beta3</span>
+<span class="n">kind</span>: <span class="s">Provider</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">slack</span>
+  <span class="n">namespace</span>: <span class="s">flux-system</span>
+<span class="n">spec</span>:
+  <span class="n">type</span>: <span class="s">slack</span>
+  <span class="n">channel</span>: <span class="s">platform-alerts</span>
+  <span class="n">secretRef</span>:
+    <span class="n">name</span>: <span class="s">slack-webhook</span>
+---
+<span class="c"># Alert: ResourceSet changes (tenant onboarding)</span>
+<span class="n">apiVersion</span>: <span class="s">notification.toolkit.fluxcd.io/v1beta3</span>
+<span class="n">kind</span>: <span class="s">Alert</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">resourceset-alert</span>
+  <span class="n">namespace</span>: <span class="s">flux-system</span>
+<span class="n">spec</span>:
+  <span class="n">providerRef</span>:
+    <span class="n">name</span>: <span class="s">slack</span>
+  <span class="n">eventSeverity</span>: <span class="s">info</span>
+  <span class="n">eventSources</span>:
+    - <span class="n">kind</span>: <span class="acc">ResourceSet</span>    <span class="c"># Alert khi tenant được tạo/xóa</span>
+      <span class="n">name</span>: <span class="s">"*"</span>
+    - <span class="n">kind</span>: <span class="acc">FluxInstance</span>   <span class="c"># Alert khi Flux upgrade</span>
+      <span class="n">name</span>: <span class="s">flux</span>
+  <span class="n">summary</span>: <span class="s">"[{{ .Values.global.clusterName }}] Platform change detected"</span></pre>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SECTION 9: CI/CD FULL PIPELINE -->
+<div class="section" id="cicd">
+  <div class="section-header">
+    <span class="section-num">09 — CI/CD</span>
+    <h2>Full Pipeline — From PR to Production</h2>
+  </div>
+
+  <p>Tổng hợp toàn bộ flow: từ lúc developer mở PR đến khi artifact được deploy lên production cluster — có Cosign signing, Kyverno validation, và FluxReport monitoring.</p>
+
+  <div class="phases">
+    <div class="phase">
+      <span class="phase-num" style="background:rgba(0,180,216,0.08);border-color:rgba(0,180,216,0.2);color:var(--accent2)">DEV</span>
+      <div class="phase-body">
+        <div class="phase-title">PR opened → label <code>deploy/flux-preview</code></div>
+        <div class="phase-desc">CI build image tagged commit SHA → push lên GHCR. ResourceSetInputProvider detect → deploy HelmRelease vào app-preview namespace. URL: <code>pr-42.preview.company.com</code></div>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="phase-num" style="background:rgba(168,85,247,0.08);border-color:rgba(168,85,247,0.2);color:var(--accent5)">REVIEW</span>
+      <div class="phase-body">
+        <div class="phase-title">Code review + preview env validation</div>
+        <div class="phase-desc">Kyverno PolicyReport track violations (Audit mode) trên preview env. Team review trên preview URL. Mỗi push → auto-upgrade HelmRelease.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="phase-num" style="background:rgba(247,127,0,0.08);border-color:rgba(247,127,0,0.2);color:var(--accent3)">MERGE</span>
+      <div class="phase-body">
+        <div class="phase-title">PR merge → CI push OCI artifact <code>:latest</code></div>
+        <div class="phase-desc">flux push artifact oci://ghcr.io/org/fleet:latest → Cosign sign keyless. Preview HelmRelease bị xóa tự động bởi ResourceSet prune.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="phase-num">STAGING</span>
+      <div class="phase-body">
+        <div class="phase-title">Staging FluxInstance sync <code>:latest</code> tag</div>
+        <div class="phase-desc">OCIRepository detect tag mới → verify Cosign signature → Kyverno Audit mode → apply. FluxReport confirm health.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <span class="phase-num" style="background:rgba(230,57,70,0.08);border-color:rgba(230,57,70,0.2);color:var(--accent4)">RELEASE</span>
+      <div class="phase-body">
+        <div class="phase-title">git tag v1.2.3 → CI push <code>:latest-stable</code></div>
+        <div class="phase-desc">flux tag artifact :latest → :latest-stable → :v1.2.3. Production FluxInstance sync <code>:latest-stable</code> → Kyverno Enforce mode → deploy. FluxReport alert to Slack.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout tip">
+    <span class="callout-icon">🚀</span>
+    <div class="callout-body">
+      <strong>Toàn bộ deploy bằng Helm chart</strong>
+      Để deploy platform này lên một cluster mới (EKS/GKE/Kind):
+      <br><br>
+      <code>helm upgrade --install platform ./platform-chart -f values-production.yaml --namespace flux-system --create-namespace</code>
+      <br><br>
+      Đó là tất cả. Flux Operator tự cài Flux, Kyverno tự deploy, ResourceSet tự tạo tenants, GitHub PRs tự tạo ephemeral envs.
+    </div>
+  </div>
+</div>
+
+
+<div class="divider"></div>
+
+<!-- SECTION 10: TIME-BASED DELIVERY -->
+<div class="section" id="time-delivery">
+  <div class="section-header">
+    <span class="section-num">10 — TIME-BASED DELIVERY</span>
+    <h2>ResourceSet + Cron Schedule — Controlled Deployment Windows</h2>
+  </div>
+
+  <p>Trong các ngành highly regulated (fintech, banking, healthcare), deployments phải tuân thủ <strong>Change Advisory Board (CAB) approval windows</strong>, không được deploy trong giờ peak business, và phải có audit trail đầy đủ về khi nào và tại sao deployment xảy ra.</p>
+
+  <p>Flux Operator giải quyết bài toán này rất elegant: thay vì Flux tự poll Git liên tục, <code>ResourceSetInputProvider</code> chỉ fetch commit SHA mới <strong>trong cửa sổ thời gian được phép</strong> — ngoài window đó, GitRepository bị pin cứng vào SHA cũ, không có gì thay đổi dù code đã được merge.</p>
+
+  <div class="callout key">
+    <span class="callout-icon">&#128273;</span>
+    <div class="callout-body">
+      <strong>Core mechanism</strong>
+      Thay vì dùng GitRepository và Kustomization trực tiếp, ResourceSet generate hai resource này dynamically. ResourceSetInputProvider fetch latest commit SHA theo schedule — GitRepository được pin vào SHA đó. Ngoài window, SHA không cập nhật, cluster không thay đổi.
+    </div>
+  </div>
+
+  <h3>Use Case Matrix</h3>
+  <table class="compare-table">
+    <thead>
+      <tr><th>Industry / Pattern</th><th>Window</th><th class="col-c">Cron</th><th>Duration</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Fintech / Banking</td><td>Ngoài giờ giao dịch</td><td class="col-c"><code>0 22 * * 1-5</code></td><td>4h (22:00-02:00)</td></tr>
+      <tr><td>E-commerce</td><td>Low-traffic hours</td><td class="col-c"><code>0 3 * * *</code></td><td>3h (03:00-06:00)</td></tr>
+      <tr><td>Healthcare</td><td>Weekly maintenance</td><td class="col-c"><code>0 2 * * 0</code></td><td>6h (Sun 02:00)</td></tr>
+      <tr><td>SRE / Platform</td><td>Business hours only</td><td class="col-c"><code>0 9 * * 1-5</code></td><td>8h (09:00-17:00)</td></tr>
+      <tr><td>Multi-region</td><td>Follow-the-sun</td><td class="col-c"><code>0 8 * * 1-5</code></td><td>8h per timezone</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Pattern 1 — Branch-based (commit SHA pinning)</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/time-delivery/branch-input-provider.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">fluxcd.controlplane.io/v1</span>
+<span class="n">kind</span>: <span class="acc">ResourceSetInputProvider</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">payments-app-main</span>
+  <span class="n">namespace</span>: <span class="s">team-payments</span>
+  <span class="n">labels</span>:
+    <span class="n">app.kubernetes.io/name</span>: <span class="s">payments-app</span>
+  <span class="n">annotations</span>:
+    <span class="n">fluxcd.controlplane.io/reconcileEvery</span>: <span class="s">"10m"</span>
+    <span class="n">fluxcd.controlplane.io/reconcileTimeout</span>: <span class="s">"1m"</span>
+<span class="n">spec</span>:
+  <span class="n">schedule</span>:
+    <span class="c"># Primary: weekday business hours ICT</span>
+    - <span class="n">cron</span>: <span class="acc">"0 9 * * 1-5"</span>
+      <span class="n">timeZone</span>: <span class="s">"Asia/Ho_Chi_Minh"</span>
+      <span class="n">window</span>: <span class="s">8h</span>
+    <span class="c"># Emergency: Saturday morning</span>
+    - <span class="n">cron</span>: <span class="acc">"0 10 * * 6"</span>
+      <span class="n">timeZone</span>: <span class="s">"Asia/Ho_Chi_Minh"</span>
+      <span class="n">window</span>: <span class="s">4h</span>
+  <span class="n">type</span>: <span class="s">GitHubBranch</span>
+  <span class="n">url</span>: <span class="s">https://github.com/your-org/payments-app</span>
+  <span class="n">secretRef</span>:
+    <span class="n">name</span>: <span class="s">gh-app-auth</span>
+  <span class="n">filter</span>:
+    <span class="n">includeBranch</span>: <span class="s">"^main$"</span>
+  <span class="n">defaultValues</span>:
+    <span class="n">env</span>: <span class="s">"production"</span></pre>
+  </div>
+
+  <h3>Pattern 2 — Tag-based (semver release gating)</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/time-delivery/tag-input-provider.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">fluxcd.controlplane.io/v1</span>
+<span class="n">kind</span>: <span class="acc">ResourceSetInputProvider</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">payments-app-release</span>
+  <span class="n">namespace</span>: <span class="s">team-payments</span>
+  <span class="n">labels</span>:
+    <span class="n">app.kubernetes.io/name</span>: <span class="s">payments-app</span>
+<span class="n">spec</span>:
+  <span class="n">schedule</span>:
+    <span class="c"># Production: only Tue &amp; Thu after business hours</span>
+    - <span class="n">cron</span>: <span class="acc">"0 22 * * 2,4"</span>
+      <span class="n">timeZone</span>: <span class="s">"Asia/Ho_Chi_Minh"</span>
+      <span class="n">window</span>: <span class="s">4h</span>
+  <span class="n">type</span>: <span class="s">GitHubTag</span>
+  <span class="n">url</span>: <span class="s">https://github.com/your-org/payments-app</span>
+  <span class="n">secretRef</span>:
+    <span class="n">name</span>: <span class="s">gh-app-auth</span>
+  <span class="n">filter</span>:
+    <span class="n">semver</span>: <span class="s">">=1.0.0"</span>
+    <span class="n">limit</span>: <span class="v">1</span></pre>
+  </div>
+
+  <h3>Pattern 3 — OCI Artifact (Helm chart release gating)</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/time-delivery/oci-input-provider.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">fluxcd.controlplane.io/v1</span>
+<span class="n">kind</span>: <span class="acc">ResourceSetInputProvider</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">payments-chart-release</span>
+  <span class="n">namespace</span>: <span class="s">team-payments</span>
+  <span class="n">labels</span>:
+    <span class="n">delivery-mode</span>: <span class="s">oci-time-based</span>
+<span class="n">spec</span>:
+  <span class="n">schedule</span>:
+    - <span class="n">cron</span>: <span class="acc">"0 22 * * 2,4"</span>
+      <span class="n">timeZone</span>: <span class="s">"Asia/Ho_Chi_Minh"</span>
+      <span class="n">window</span>: <span class="s">4h</span>
+  <span class="n">type</span>: <span class="acc">OCITag</span>
+  <span class="n">url</span>: <span class="s">"oci://ghcr.io/your-org/payments-chart"</span>
+  <span class="n">secretRef</span>:
+    <span class="n">name</span>: <span class="s">oci-auth</span>
+  <span class="n">filter</span>:
+    <span class="n">semver</span>: <span class="s">">=1.0.0"</span>
+    <span class="n">limit</span>: <span class="v">1</span></pre>
+  </div>
+
+  <h3>ResourceSet — GitRepository pinned to SHA</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/time-delivery/resourceset-pinned.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="n">apiVersion</span>: <span class="s">fluxcd.controlplane.io/v1</span>
+<span class="n">kind</span>: <span class="acc">ResourceSet</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">payments-app</span>
+  <span class="n">namespace</span>: <span class="s">team-payments</span>
+<span class="n">spec</span>:
+  <span class="n">inputsFrom</span>:
+    - <span class="n">kind</span>: <span class="s">ResourceSetInputProvider</span>
+      <span class="n">selector</span>:
+        <span class="n">matchLabels</span>:
+          <span class="n">app.kubernetes.io/name</span>: <span class="s">payments-app</span>
+  <span class="n">resources</span>:
+    - <span class="n">apiVersion</span>: <span class="s">source.toolkit.fluxcd.io/v1</span>
+      <span class="n">kind</span>: <span class="s">GitRepository</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">payments-app</span>
+        <span class="n">namespace</span>: <span class="s">"&lt;&lt; inputs.provider.namespace &gt;&gt;"</span>
+      <span class="n">spec</span>:
+        <span class="n">interval</span>: <span class="s">12h</span>
+        <span class="n">url</span>: <span class="s">https://github.com/your-org/payments-app</span>
+        <span class="n">ref</span>:
+          <span class="acc">commit</span>: <span class="s">"&lt;&lt; inputs.sha &gt;&gt;"</span>   <span class="c"># KEY: pinned to approved SHA</span>
+        <span class="n">secretRef</span>:
+          <span class="n">name</span>: <span class="s">gh-app-auth</span>
+        <span class="n">sparseCheckout</span>:
+          - <span class="s">deploy</span>
+    - <span class="n">apiVersion</span>: <span class="s">kustomize.toolkit.fluxcd.io/v1</span>
+      <span class="n">kind</span>: <span class="s">Kustomization</span>
+      <span class="n">metadata</span>:
+        <span class="n">name</span>: <span class="s">payments-app</span>
+        <span class="n">namespace</span>: <span class="s">"&lt;&lt; inputs.provider.namespace &gt;&gt;"</span>
+      <span class="n">spec</span>:
+        <span class="n">interval</span>: <span class="s">30m</span>
+        <span class="n">retryInterval</span>: <span class="s">5m</span>
+        <span class="n">serviceAccountName</span>: <span class="s">flux-payments</span>
+        <span class="n">prune</span>: <span class="k">true</span>
+        <span class="n">wait</span>: <span class="k">true</span>
+        <span class="n">timeout</span>: <span class="s">5m</span>
+        <span class="n">sourceRef</span>:
+          <span class="n">kind</span>: <span class="s">GitRepository</span>
+          <span class="n">name</span>: <span class="s">payments-app</span>
+        <span class="n">path</span>: <span class="s">"deploy/&lt;&lt; inputs.env &gt;&gt;"</span>
+        <span class="n">commonMetadata</span>:
+          <span class="n">annotations</span>:
+            <span class="n">deployment.company.com/sha</span>: <span class="s">"&lt;&lt; inputs.sha &gt;&gt;"</span>
+            <span class="n">deployment.company.com/branch</span>: <span class="s">"&lt;&lt; inputs.branch &gt;&gt;"</span>
+            <span class="n">deployment.company.com/deployed-at</span>: <span class="s">"&lt;&lt; inputs.provider.lastUpdated &gt;&gt;"</span></pre>
+  </div>
+
+  <h3>Kyverno — Audit Trail Policy</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-filename">templates/policies/deployment-audit.yaml</span>
+      <span class="code-lang">yaml</span>
+    </div>
+    <pre><span class="c"># Verify Kustomization co sha annotation — chung minh da qua time-gate</span>
+<span class="n">apiVersion</span>: <span class="s">kyverno.io/v1</span>
+<span class="n">kind</span>: <span class="s">ClusterPolicy</span>
+<span class="n">metadata</span>:
+  <span class="n">name</span>: <span class="s">require-deployment-sha</span>
+  <span class="n">annotations</span>:
+    <span class="n">policies.kyverno.io/category</span>: <span class="s">Compliance</span>
+<span class="n">spec</span>:
+  <span class="n">validationFailureAction</span>: <span class="s">Audit</span>
+  <span class="n">background</span>: <span class="k">true</span>
+  <span class="n">rules</span>:
+  - <span class="n">name</span>: <span class="s">require-sha-annotation</span>
+    <span class="n">match</span>:
+      <span class="n">any</span>:
+      - <span class="n">resources</span>:
+          <span class="n">kinds</span>: [<span class="s">"Kustomization"</span>]
+          <span class="n">namespaces</span>: [<span class="s">"team-*"</span>]
+    <span class="n">validate</span>:
+      <span class="n">message</span>: <span class="s">"Missing deployment SHA — was it deployed via time-gate?"</span>
+      <span class="n">pattern</span>:
+        <span class="n">metadata</span>:
+          <span class="n">annotations</span>:
+            <span class="n">deployment.company.com/sha</span>: <span class="s">"?*"</span>
+            <span class="n">deployment.company.com/deployed-at</span>: <span class="s">"?*"</span></pre>
+  </div>
+
+  <div class="callout info">
+    <span class="callout-icon">&#8505;&#65039;</span>
+    <div class="callout-body">
+      <strong>Behavior ngoài deployment window</strong>
+      Khi InputProvider reconcile ngoài window, nó <strong>không fetch SHA mới</strong> — giữ nguyên SHA cũ. GitRepository vẫn pin vào version cũ. Cluster không thay đổi dù code mới đã được merge. Khác hoàn toàn với suspend/resume manual.
+    </div>
+  </div>
+
+  <div class="callout tip">
+    <span class="callout-icon">&#128161;</span>
+    <div class="callout-body">
+      <strong>Multiple schedules = OR logic</strong>
+      Nhiều entries trong <code>schedule[]</code> được xử lý theo OR: deploy xảy ra nếu đang trong bất kỳ window nào. Dùng để định nghĩa primary window + emergency window mà không cần tạo thêm InputProvider.
+    </div>
+  </div>
+</div>
+
+</div><!-- end content -->
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="side-card">
+    <h4>Sections</h4>
+    <span class="side-link" onclick="scrollToSection('overview')"><span class="num">00</span>Architecture Overview</span>
+    <span class="side-link" onclick="scrollToSection('helm-chart')"><span class="num">01</span>D2 Repo Structure</span>
+    <span class="side-link" onclick="scrollToSection('d2-infra')"><span class="num">01b</span>d2-infra + Kyverno</span>
+    <span class="side-link" onclick="scrollToSection('generic-helm-chart')"><span class="num">01c</span>Generic Helm Chart</span>
+    <span class="side-link" onclick="scrollToSection('kind-bootstrap')"><span class="num">02</span>Kind Bootstrap</span>
+    <span class="side-link" onclick="scrollToSection('fluxinstance')"><span class="num">03</span>FluxInstance + OCI</span>
+    <span class="side-link" onclick="scrollToSection('gitless')"><span class="num">04</span>Gitless GitOps</span>
+    <span class="side-link" onclick="scrollToSection('resourceset')"><span class="num">05</span>ResourceSet Tenants</span>
+    <span class="side-link" onclick="scrollToSection('ephemeral')"><span class="num">06</span>Ephemeral Envs</span>
+    <span class="side-link" onclick="scrollToSection('kyverno')"><span class="num">07</span>Kyverno 4 Layers</span>
+    <span class="side-link" onclick="scrollToSection('fluxreport')"><span class="num">08</span>FluxReport</span>
+    <span class="side-link" onclick="scrollToSection('cicd')"><span class="num">09</span>Full CI/CD Pipeline</span>
+    <span class="side-link" onclick="scrollToSection('time-delivery')"><span class="num">10</span>Time-Based Delivery</span>
+  </div>
+
+  <div class="side-card">
+    <h4>Flux Operator APIs</h4>
+    <span class="side-link" onclick="window.open('https://fluxoperator.dev/docs/crd/fluxinstance','_blank')">FluxInstance CRD ↗</span>
+    <span class="side-link" onclick="window.open('https://fluxoperator.dev/docs/crd/resourceset','_blank')">ResourceSet CRD ↗</span>
+    <span class="side-link" onclick="window.open('https://fluxoperator.dev/docs/crd/resourcesetinputprovider','_blank')">InputProvider CRD ↗</span>
+    <span class="side-link" onclick="window.open('https://fluxoperator.dev/docs/crd/fluxreport','_blank')">FluxReport CRD ↗</span>
+    <span class="side-link" onclick="window.open('https://github.com/controlplaneio-fluxcd/d2-fleet','_blank')">D2 Reference Repo ↗</span>
+  </div>
+
+  <div class="side-card">
+    <h4>Quick Commands</h4>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);line-height:2;">
+      <div style="color:var(--text2)">kind create cluster \</div>
+      <div style="padding-left:8px">--config kind-config.yaml</div>
+      <br>
+      <div style="color:var(--text2)">helm upgrade --install \</div>
+      <div style="padding-left:8px">platform ./platform-chart</div>
+      <br>
+      <div style="color:var(--text2)">kubectl get fluxreport \</div>
+      <div style="padding-left:8px">-n flux-system</div>
+      <br>
+      <div style="color:var(--text2)">kubectl get resourceset \</div>
+      <div style="padding-left:8px">-n flux-system</div>
+    </div>
+  </div>
+
+  <div class="side-card" style="border-color:rgba(61,214,140,0.2);background:rgba(61,214,140,0.03);">
+    <h4 style="color:var(--accent)">Key Principle</h4>
+    <div style="font-size:12px;color:var(--text2);line-height:1.6;">
+      Flux Operator làm <strong style="color:var(--white)">provisioning</strong>. Kyverno làm <strong style="color:var(--white)">enforcement</strong>. Không chồng chéo.
+    </div>
+  </div>
+</div>
+
+</div><!-- end main -->
+
+<footer>
+  Built from <span style="color:var(--accent);cursor:pointer" onclick="window.open('https://fluxoperator.dev/docs','_blank')">fluxoperator.dev</span> · <span style="color:var(--accent);cursor:pointer" onclick="window.open('https://kyverno.io/policies/flux','_blank')">kyverno.io</span> · <span style="color:var(--accent);cursor:pointer" onclick="window.open('https://control-plane.io/posts/d2-reference-architecture-guide/','_blank')">D2 Reference Architecture</span> · Research date: March 2026
+</footer>
+
+<script>
+  function scrollToSection(id) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+</script>
+
+</body>
+</html>

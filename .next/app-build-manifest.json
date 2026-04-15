@@ -1,0 +1,165 @@
+{
+  "pages": {
+    "/_not-found/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/app/_not-found/page-824331ef6a3d92e5.js"
+    ],
+    "/layout": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/css/0e553609df0721cd.css",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/layout-95b5321ea3d1e8ed.js"
+    ],
+    "/aws/eks-nlb/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/aws/eks-nlb/page-3a8b0988c7c71b35.js"
+    ],
+    "/aws/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/aws/page-ef6ea5eaf2904ed9.js"
+    ],
+    "/gcp/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/gcp/page-ef6ea5eaf2904ed9.js"
+    ],
+    "/gitops/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/gitops/page-ef6ea5eaf2904ed9.js"
+    ],
+    "/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/page-ef6ea5eaf2904ed9.js"
+    ],
+    "/postgresql/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/postgresql/page-ef6ea5eaf2904ed9.js"
+    ],
+    "/aws/3az-cost/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/css/659dadf0cbe5069b.css",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/405-ac315ea73fddd58f.js",
+      "static/chunks/app/aws/3az-cost/page-e776725aa85f5a6a.js"
+    ],
+    "/aws/coredns-route53/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/405-ac315ea73fddd58f.js",
+      "static/chunks/app/aws/coredns-route53/page-354d34f33d0443a9.js"
+    ],
+    "/aws/github-actions-oidc/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/aws/github-actions-oidc/page-bca6af23403049ed.js"
+    ],
+    "/aws/gitops-eks/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/css/d83fb1f7d5dcc215.css",
+      "static/css/906b4b8dee80d2da.css",
+      "static/css/07b0e2871eb42053.css",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/aws/gitops-eks/page-bef6037ec1eee884.js"
+    ],
+    "/aws/inter-az/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/405-ac315ea73fddd58f.js",
+      "static/chunks/app/aws/inter-az/page-793c3f88d10c3c63.js"
+    ],
+    "/aws/traffic-flow/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/aws/traffic-flow/page-69cdd9c64a36f459.js"
+    ],
+    "/gcp/gitops-networking/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/css/d83fb1f7d5dcc215.css",
+      "static/css/3655a34ee2e8b603.css",
+      "static/css/037e04f8a7054465.css",
+      "static/css/07b0e2871eb42053.css",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/gcp/gitops-networking/page-8fcf2961e8058821.js"
+    ],
+    "/gitops/flux-kyverno/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/css/d83fb1f7d5dcc215.css",
+      "static/css/3655a34ee2e8b603.css",
+      "static/css/e88c29b615a4b9ac.css",
+      "static/css/07b0e2871eb42053.css",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/app/gitops/flux-kyverno/page-db43f45d8e554d0c.js"
+    ],
+    "/postgresql/flows/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/405-ac315ea73fddd58f.js",
+      "static/chunks/app/postgresql/flows/page-9674ff8d6b626e71.js"
+    ],
+    "/postgresql/architecture/page": [
+      "static/chunks/webpack-250a847b09e9766a.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-4f212684648fcab9.js",
+      "static/chunks/main-app-b4a7d7683307e760.js",
+      "static/chunks/619-ba102abea3e3d0e4.js",
+      "static/chunks/405-ac315ea73fddd58f.js",
+      "static/chunks/app/postgresql/architecture/page-59c61dce9044f6aa.js"
+    ]
+  }
+}

@@ -1,0 +1,450 @@
+@import "tailwindcss";
+@import "../styles/theme.css";
+@import "../styles/diagram-tokens.css";
+@import "../styles/diagram-fragments.css";
+@import "../styles/eks-nlb-guide-diagrams.css";
+@import "../styles/pgsql-flows.css";
+@import "../styles/pgsql-architecture.css";
+@import "../styles/github-oidc-diagram.css";
+
+:root {
+  --az-a: #3b82f6;
+  --az-b: #8b5cf6;
+  --az-c: #10b981;
+  --free: #22c55e;
+  --cost: #ef4444;
+  --nlb: #f59e0b;
+  --pod: #06b6d4;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 120px;
+}
+
+body {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+/* ===== Flow Animations ===== */
+
+@keyframes dashFlowRight {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes dashFlowDown {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes dashFlowLeft {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes dashFlowUp {
+  to { stroke-dashoffset: -24; }
+}
+
+.flow-line-free {
+  stroke: var(--free);
+  stroke-width: 2.5;
+  stroke-dasharray: 8 6;
+  animation: dashFlowRight 0.8s linear infinite;
+  filter: drop-shadow(0 0 4px rgba(34, 197, 94, 0.5));
+}
+
+.flow-line-cost {
+  stroke: var(--cost);
+  stroke-width: 2.5;
+  stroke-dasharray: 8 6;
+  animation: dashFlowRight 0.8s linear infinite;
+  filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.5));
+}
+
+@keyframes moveDotRight {
+  0% { transform: translateX(0); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateX(var(--dot-distance, 120px)); opacity: 0; }
+}
+@keyframes moveDotDown {
+  0% { transform: translateY(0); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateY(var(--dot-distance, 60px)); opacity: 0; }
+}
+@keyframes moveDotLeft {
+  0% { transform: translateX(0); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateX(calc(var(--dot-distance, -120px) * -1)); opacity: 0; }
+}
+
+.dot-free {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--free);
+  box-shadow: 0 0 8px var(--free);
+  animation: moveDotRight 1.5s ease-in-out infinite;
+}
+
+.dot-cost {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cost);
+  box-shadow: 0 0 8px var(--cost);
+  animation: moveDotRight 1.5s ease-in-out infinite;
+}
+
+.dot-down-free {
+  animation-name: moveDotDown;
+}
+.dot-down-cost {
+  animation-name: moveDotDown;
+}
+
+/* ===== Diagram Component Styles ===== */
+
+.diagram-container {
+  position: relative;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.az-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 12px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.6);
+  min-height: 340px;
+}
+
+.az-column-header {
+  width: 100%;
+  text-align: center;
+  padding: 6px 0;
+  border-radius: 8px 8px 0 0;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+
+.comp-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 2px solid;
+  position: relative;
+  z-index: 2;
+}
+
+.comp-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* ===== Cost Badge ===== */
+
+.cost-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.cost-free {
+  background: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.cost-charge {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+/* ===== SVG Overlay for cross-zone lines ===== */
+
+.diagram-svg-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ===== Arrow SVG markers ===== */
+
+.arrow-free {
+  fill: #22c55e;
+}
+.arrow-cost {
+  fill: #ef4444;
+}
+
+/* ===== Toggle Button ===== */
+
+.toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 2px solid;
+}
+.toggle-before {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+.toggle-before:hover, .toggle-before.active {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: #ef4444;
+  color: #fff;
+}
+.toggle-after {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: #86efac;
+}
+.toggle-after:hover, .toggle-after.active {
+  background: rgba(34, 197, 94, 0.25);
+  border-color: #22c55e;
+  color: #fff;
+}
+
+/* ===== Code Block ===== */
+
+.code-block {
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+}
+
+.code-content {
+  padding: 16px;
+  overflow-x: auto;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #c9d1d9;
+}
+
+.code-content .comment { color: #8b949e; }
+.code-content .key { color: #79c0ff; }
+.code-content .value { color: #a5d6ff; }
+.code-content .string { color: #a5d6ff; }
+.code-content .annotation { color: #d2a8ff; }
+.code-content .resource { color: #ff7b72; }
+.code-content .attr { color: #ffa657; }
+
+/* ===== Section Styles ===== */
+
+.section-card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  padding: 32px;
+}
+
+.usecase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ===== Nav ===== */
+
+.nav-link {
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #94a3b8;
+  transition: all 0.2s;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.nav-link:hover {
+  background: rgba(255,255,255,0.05);
+  color: #e2e8f0;
+}
+.nav-link.active {
+  background: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+}
+
+/* ===== Pulse animation for important items ===== */
+
+@keyframes pulse-green {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+}
+@keyframes pulse-red {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+}
+
+.pulse-free { animation: pulse-green 2s ease-in-out infinite; }
+.pulse-cost { animation: pulse-red 2s ease-in-out infinite; }
+
+/* ===== Responsive ===== */
+
+@media (max-width: 768px) {
+  .diagram-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .az-column {
+    min-height: auto;
+  }
+}
+
+/* ===== Summary Table ===== */
+
+.summary-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.summary-table th {
+  padding: 12px 16px;
+  background: #1e293b;
+  font-weight: 600;
+  font-size: 13px;
+  color: #94a3b8;
+  text-align: left;
+  border-bottom: 2px solid #334155;
+}
+.summary-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #334155;
+  font-size: 13px;
+}
+.summary-table tr:hover td {
+  background: rgba(255,255,255,0.02);
+}
+
+/* ===== Vertical flow dot ===== */
+
+@keyframes moveDotDownAlt {
+  0% { top: 0; opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { top: calc(100% - 8px); opacity: 0; }
+}
+
+@keyframes moveDotHorizontal {
+  0% { left: 0; opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { left: calc(100% - 8px); opacity: 0; }
+}
+
+.v-dot-free, .v-dot-cost, .h-dot-free, .h-dot-cost {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  z-index: 3;
+}
+
+.v-dot-free {
+  background: var(--free);
+  box-shadow: 0 0 8px var(--free);
+  animation: moveDotDownAlt 1.2s ease-in-out infinite;
+}
+.v-dot-cost {
+  background: var(--cost);
+  box-shadow: 0 0 8px var(--cost);
+  animation: moveDotDownAlt 1.2s ease-in-out infinite;
+}
+.h-dot-free {
+  background: var(--free);
+  box-shadow: 0 0 8px var(--free);
+  animation: moveDotHorizontal 1.5s ease-in-out infinite;
+}
+.h-dot-cost {
+  background: var(--cost);
+  box-shadow: 0 0 8px var(--cost);
+  animation: moveDotHorizontal 1.5s ease-in-out infinite;
+}
+
+/* Connection line styles */
+.conn-v {
+  position: absolute;
+  width: 2.5px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 0;
+}
+.conn-h {
+  position: absolute;
+  height: 2.5px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 0;
+}
+.conn-free {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--free) 0, var(--free) 6px,
+    transparent 6px, transparent 12px
+  );
+  opacity: 0.6;
+}
+.conn-cost {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--cost) 0, var(--cost) 6px,
+    transparent 6px, transparent 12px
+  );
+  opacity: 0.6;
+}
+.conn-h-free {
+  background: repeating-linear-gradient(
+    to right,
+    var(--free) 0, var(--free) 6px,
+    transparent 6px, transparent 12px
+  );
+  opacity: 0.6;
+}
+.conn-h-cost {
+  background: repeating-linear-gradient(
+    to right,
+    var(--cost) 0, var(--cost) 6px,
+    transparent 6px, transparent 12px
+  );
+  opacity: 0.6;
+}

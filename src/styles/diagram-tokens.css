@@ -1,0 +1,15 @@
+/* Tokens for ported HTML diagram fragments (light cards on dark canvas) */
+.diagram-fragment {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Fira Code", "Consolas", monospace;
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #94a3b8;
+  --color-text-info: #0c4a6e;
+  --color-background-primary: #0f172a;
+  --color-background-secondary: #1e293b;
+  --color-background-tertiary: #334155;
+  --color-background-info: #bae6fd;
+  --color-border-secondary: #475569;
+  --color-border-info: #38bdf8;
+  --color-border-tertiary: #334155;
+}

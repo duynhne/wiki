@@ -1,0 +1,24 @@
+/**
+ * Luồng marching-dash trên path/line — dùng class wiki-flow-path.
+ * prefers-reduced-motion: tắt animation, giữ stroke rõ ràng.
+ */
+
+@keyframes wiki-flow-dash {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+.wiki-flow-path {
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+  animation: wiki-flow-dash 2.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-flow-path {
+    animation: none;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+}

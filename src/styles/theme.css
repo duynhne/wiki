@@ -1,0 +1,17 @@
+/* Learning lab — shared tokens (Hub, header accents) */
+:root {
+  color-scheme: dark;
+  --track-aws: 56 189 248;
+  /* GCP brand blue (wiki gcp-portfolio) */
+  --track-gcp: 66 133 244;
+  /* Flux / GitOps accent (wiki flux-operator-kyverno) */
+  --track-gitops: 61 214 140;
+  --track-pg: 52 211 153;
+  --surface-elevated: 15 23 42;
+  /* Sticky offset below global SiteHeader (PostgreSQL diagram nav) */
+  --pg-site-header-offset: 3.5rem;
+  /* Flows page: tab bar height (padding + one row of buttons; wraps on narrow screens) */
+  --pg-flows-tabs-height: 3.75rem;
+  /* Space for LearnPageHeader (breadcrumb + title) above the flows block — used in max-height */
+  --pg-flows-page-above-reserve: 11rem;
+}

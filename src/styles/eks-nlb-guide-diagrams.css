@@ -1,0 +1,92 @@
+/* Guide diagrams on /aws/eks-nlb — light canvas (parity with .df-svg-canvas), stronger flow lines */
+
+.diagram-container.diagram-container--elevated {
+  background: #eef2f7;
+  border: 1px solid rgb(148 163 184 / 0.45);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    0 8px 32px rgb(15 23 42 / 0.08);
+  overflow: hidden;
+}
+
+.diagram-container--elevated {
+  --flow-free: #059669;
+  --flow-cost: #dc2626;
+}
+
+.diagram-container--elevated .conn-v {
+  width: 3px;
+}
+
+.diagram-container--elevated .conn-free {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--flow-free) 0,
+    var(--flow-free) 8px,
+    transparent 8px,
+    transparent 14px
+  );
+  opacity: 0.98;
+}
+
+.diagram-container--elevated .conn-cost {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--flow-cost) 0,
+    var(--flow-cost) 8px,
+    transparent 8px,
+    transparent 14px
+  );
+  opacity: 0.98;
+}
+
+.diagram-container--elevated .v-dot-free {
+  width: 9px;
+  height: 9px;
+  background: var(--flow-free);
+  box-shadow:
+    0 0 12px var(--flow-free),
+    0 0 3px rgb(255 255 255 / 0.95);
+}
+
+.diagram-container--elevated .v-dot-cost {
+  width: 9px;
+  height: 9px;
+  background: var(--flow-cost);
+  box-shadow:
+    0 0 12px var(--flow-cost),
+    0 0 3px rgb(255 255 255 / 0.95);
+}
+
+/* Labels inside component boxes read on light panel */
+.diagram-container--elevated .eks-diagram-label {
+  color: #1e293b;
+}
+
+/* Intro “EC2 vs EKS” mini-flow — same surface */
+.eks-guide-canvas {
+  background: #eef2f7;
+  border: 1px solid rgb(148 163 184 / 0.45);
+  border-radius: 1rem;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    0 4px 20px rgb(15 23 42 / 0.06);
+}
+
+/* Standalone EKS diagram pages — slightly larger canvas on wide screens */
+.eks-diagram-page-canvas {
+  max-width: 72rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.eks-diagram-page-canvas .df-svg-canvas {
+  padding: 1.25rem 1.5rem;
+}
+
+@media (min-width: 1024px) {
+  .eks-diagram-page-canvas .df-svg-canvas {
+    padding: 1.5rem 2rem;
+  }
+}

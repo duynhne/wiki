@@ -1,0 +1,19 @@
+{
+  "/_not-found/page": "/_not-found",
+  "/aws/eks-nlb/page": "/aws/eks-nlb",
+  "/aws/page": "/aws",
+  "/gcp/page": "/gcp",
+  "/gitops/page": "/gitops",
+  "/page": "/",
+  "/postgresql/page": "/postgresql",
+  "/aws/3az-cost/page": "/aws/3az-cost",
+  "/aws/coredns-route53/page": "/aws/coredns-route53",
+  "/aws/github-actions-oidc/page": "/aws/github-actions-oidc",
+  "/aws/gitops-eks/page": "/aws/gitops-eks",
+  "/aws/inter-az/page": "/aws/inter-az",
+  "/aws/traffic-flow/page": "/aws/traffic-flow",
+  "/gcp/gitops-networking/page": "/gcp/gitops-networking",
+  "/gitops/flux-kyverno/page": "/gitops/flux-kyverno",
+  "/postgresql/flows/page": "/postgresql/flows",
+  "/postgresql/architecture/page": "/postgresql/architecture"
+}

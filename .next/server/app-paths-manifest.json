@@ -1,0 +1,19 @@
+{
+  "/_not-found/page": "app/_not-found/page.js",
+  "/aws/eks-nlb/page": "app/aws/eks-nlb/page.js",
+  "/aws/page": "app/aws/page.js",
+  "/gcp/page": "app/gcp/page.js",
+  "/gitops/page": "app/gitops/page.js",
+  "/page": "app/page.js",
+  "/postgresql/page": "app/postgresql/page.js",
+  "/aws/3az-cost/page": "app/aws/3az-cost/page.js",
+  "/aws/coredns-route53/page": "app/aws/coredns-route53/page.js",
+  "/aws/github-actions-oidc/page": "app/aws/github-actions-oidc/page.js",
+  "/aws/gitops-eks/page": "app/aws/gitops-eks/page.js",
+  "/aws/inter-az/page": "app/aws/inter-az/page.js",
+  "/aws/traffic-flow/page": "app/aws/traffic-flow/page.js",
+  "/gcp/gitops-networking/page": "app/gcp/gitops-networking/page.js",
+  "/gitops/flux-kyverno/page": "app/gitops/flux-kyverno/page.js",
+  "/postgresql/flows/page": "app/postgresql/flows/page.js",
+  "/postgresql/architecture/page": "app/postgresql/architecture/page.js"
+}

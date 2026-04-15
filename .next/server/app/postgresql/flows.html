@@ -1,0 +1,289 @@
+<!DOCTYPE html><!--3_LYjmKxSE98N0EOoC94E--><html lang="vi"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="/_next/static/css/0e553609df0721cd.css" data-precedence="next"/><link rel="preload" as="script" fetchPriority="low" href="/_next/static/chunks/webpack-250a847b09e9766a.js"/><script src="/_next/static/chunks/4bd1b696-c023c6e3521b1417.js" async=""></script><script src="/_next/static/chunks/255-4f212684648fcab9.js" async=""></script><script src="/_next/static/chunks/main-app-b4a7d7683307e760.js" async=""></script><script src="/_next/static/chunks/619-ba102abea3e3d0e4.js" async=""></script><script src="/_next/static/chunks/app/layout-95b5321ea3d1e8ed.js" async=""></script><script src="/_next/static/chunks/405-ac315ea73fddd58f.js" async=""></script><script src="/_next/static/chunks/app/postgresql/flows/page-9674ff8d6b626e71.js" async=""></script><meta name="next-size-adjust" content=""/><title>PostgreSQL — Luồng xử lý (diagram) · DevOps Lab</title><meta name="description" content="Tài liệu tương tác: AWS EKS/NLB, PostgreSQL — học DevOps theo chủ đề."/><script src="/_next/static/chunks/polyfills-42372ed130431b0a.js" noModule=""></script></head><body class="antialiased min-h-screen bg-slate-950"><div hidden=""><!--$--><!--/$--></div><a href="#main-content" class="sr-only left-4 top-4 z-[300] rounded-md bg-slate-800 px-3 py-2 text-sm text-white ring-1 ring-slate-600 focus:not-sr-only focus:absolute focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-sky-500/80">Bỏ qua đến nội dung</a><header class="sticky top-0 z-[200] border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md"><div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3"><a class="text-sm font-semibold tracking-tight text-slate-100 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80" href="/">DevOps Lab</a><nav aria-label="Chủ đề" class="flex flex-wrap items-center gap-1"><a class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 text-slate-400 hover:bg-slate-800/80 hover:text-slate-100" href="/">Hub</a><a class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 text-slate-400 hover:bg-slate-800/80 hover:text-slate-100" href="/aws">AWS</a><a class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 text-slate-400 hover:bg-slate-800/80 hover:text-slate-100" href="/gcp">GCP</a><a class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 text-slate-400 hover:bg-slate-800/80 hover:text-slate-100" href="/gitops">GitOps</a><a aria-current="page" class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 bg-slate-800 text-white" href="/postgresql">PostgreSQL</a></nav></div></header><main id="main-content"><div class="mx-auto max-w-6xl px-4 pb-4 pt-8"><nav aria-label="Breadcrumb" class="mb-6 text-sm text-slate-500"><span><a class="rounded-sm hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80" href="/">Hub</a></span><span><span class="mx-2">/</span><a class="rounded-sm hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80" href="/postgresql">PostgreSQL</a></span><span><span class="mx-2">/</span><span class="text-slate-400">Luồng xử lý</span></span></nav><h1 class="text-2xl font-bold text-white">PostgreSQL — Diagram luồng (INSERT / UPDATE / DELETE / MVCC)</h1><p class="mt-2 max-w-3xl text-slate-400">Port từ tài liệu HTML gốc — điều hướng bằng các tab phía trên.</p></div><div class="pgsql-flows-root mx-auto w-full max-w-6xl px-4"><nav class="nav"><button type="button" class="active">🏗️ Kiến trúc tổng quan</button><button type="button" class="">📥 INSERT Flow</button><button type="button" class="">✏️ UPDATE Flow</button><button type="button" class="">🗑️ DELETE Flow</button><button type="button" class="">🧬 MVCC Tuple</button></nav><div class="pgsql-flows-body"><div class="section active"><h2 class="section-title">PostgreSQL — Kiến trúc nội bộ tổng quan</h2>
+  <p class="section-subtitle">5 lớp chính từ Client đến Disk</p>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-swatch" style="background:#22c55e"></div> L1: Frontline</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#3b82f6"></div> L2: SQL Processing</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#a855f7"></div> L3: Shared Memory</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#64748b"></div> L4: Auxiliary Workers</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#f97316"></div> L5: Disk Storage</div>
+    <div class="legend-item"><div class="legend-swatch" style="border:2px dashed #eab308;background:transparent"></div> NEW</div>
+  </div>
+
+  <div class="svg-wrap">
+    <svg viewBox="0 0 1060 1520" xmlns="http://www.w3.org/2000/svg" font-family="&#x27;Segoe UI&#x27;,system-ui,sans-serif">
+      <defs>
+        <marker id="ah" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#94a3b8"></polygon></marker>
+        <marker id="ahg" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#22c55e"></polygon></marker>
+        <marker id="ahb" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#3b82f6"></polygon></marker>
+        <marker id="ahp" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#a855f7"></polygon></marker>
+        <marker id="aho" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#f97316"></polygon></marker>
+        <filter id="ds"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity=".25"></feDropShadow></filter>
+      </defs>
+
+      <!-- -->
+      <rect x="20" y="10" width="1020" height="310" rx="16" fill="none" stroke="#22c55e" stroke-width="2" stroke-dasharray="10 5" opacity=".5"></rect>
+      <text x="40" y="38" fill="#22c55e" font-size="15" font-weight="700">LAYER 1 — FRONTLINE: Connection Handlers</text>
+
+      <!-- -->
+      <rect x="60" y="60" width="150" height="52" rx="10" fill="#166534" stroke="#22c55e" filter="url(#ds)"></rect>
+      <text x="135" y="82" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Web / App</text>
+      <text x="135" y="100" fill="#bbf7d0" font-size="11" text-anchor="middle">Client</text>
+
+      <!-- -->
+      <rect x="290" y="60" width="160" height="52" rx="10" fill="#166534" stroke="#22c55e" filter="url(#ds)"></rect>
+      <text x="370" y="82" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">pgbouncer</text>
+      <text x="370" y="100" fill="#bbf7d0" font-size="11" text-anchor="middle">Connection Pooler</text>
+
+      <!-- -->
+      <rect x="530" y="60" width="160" height="52" rx="10" fill="#166534" stroke="#22c55e" filter="url(#ds)"></rect>
+      <text x="610" y="82" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Postmaster</text>
+      <text x="610" y="100" fill="#bbf7d0" font-size="11" text-anchor="middle">Listener Daemon</text>
+
+      <!-- -->
+      <line x1="210" y1="86" x2="286" y2="86" stroke="#22c55e" stroke-width="2" marker-end="url(#ahg)" class="arrow-animated" stroke-dasharray="6 4"></line>
+      <line x1="450" y1="86" x2="526" y2="86" stroke="#22c55e" stroke-width="2" marker-end="url(#ahg)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="400" y="150" width="140" height="48" rx="10" fill="#166534" stroke="#4ade80" filter="url(#ds)"></rect>
+      <text x="470" y="170" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Backend Process 1</text>
+      <text x="470" y="186" fill="#bbf7d0" font-size="10" text-anchor="middle">fork() from Postmaster</text>
+
+      <rect x="580" y="150" width="140" height="48" rx="10" fill="#166534" stroke="#4ade80" filter="url(#ds)"></rect>
+      <text x="650" y="170" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Backend Process 2</text>
+      <text x="650" y="186" fill="#bbf7d0" font-size="10" text-anchor="middle">fork() from Postmaster</text>
+
+      <rect x="760" y="150" width="130" height="48" rx="10" fill="#166534" stroke="#4ade80" filter="url(#ds)" opacity=".5"></rect>
+      <text x="825" y="178" fill="#bbf7d0" font-size="12" text-anchor="middle">. . .</text>
+
+      <!-- -->
+      <path d="M 610 112 L 610 130 L 470 130 L 470 146" stroke="#4ade80" stroke-width="1.5" fill="none" marker-end="url(#ahg)" stroke-dasharray="6 4"></path>
+      <path d="M 610 112 L 610 130 L 650 130 L 650 146" stroke="#4ade80" stroke-width="1.5" fill="none" marker-end="url(#ahg)" stroke-dasharray="6 4"></path>
+      <path d="M 610 112 L 610 130 L 825 130 L 825 146" stroke="#4ade80" stroke-width="1.5" fill="none" marker-end="url(#ahg)" stroke-dasharray="6 4" opacity=".5"></path>
+
+      <!-- -->
+      <text x="900" y="178" fill="#4ade80" font-size="11" opacity=".7">1 connection = 1 process</text>
+
+      <!-- -->
+      <rect x="60" y="150" width="150" height="48" rx="10" fill="#166534" stroke="#4ade80" filter="url(#ds)"></rect>
+      <text x="135" y="170" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Stats Collector</text>
+      <text x="135" y="186" fill="#bbf7d0" font-size="10" text-anchor="middle">pg_stat_activity</text>
+
+      <!-- -->
+      <rect x="60" y="220" width="150" height="48" rx="10" fill="#166534" stroke="#4ade80" filter="url(#ds)"></rect>
+      <text x="135" y="240" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Syslogger</text>
+      <text x="135" y="256" fill="#bbf7d0" font-size="10" text-anchor="middle">pg_log / CSV logs</text>
+
+      <!-- -->
+      <line x1="470" y1="198" x2="470" y2="330" stroke="#22c55e" stroke-width="2" marker-end="url(#ahg)" class="arrow-animated" stroke-dasharray="6 4"></line>
+      <line x1="650" y1="198" x2="650" y2="330" stroke="#22c55e" stroke-width="2" marker-end="url(#ahg)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="20" y="320" width="1020" height="360" rx="16" fill="none" stroke="#3b82f6" stroke-width="2" stroke-dasharray="10 5" opacity=".5"></rect>
+      <text x="40" y="350" fill="#3b82f6" font-size="15" font-weight="700">LAYER 2 — SQL PROCESSING PIPELINE (bên trong mỗi Backend Process)</text>
+
+      <!-- -->
+      <rect x="60" y="370" width="160" height="52" rx="10" fill="#1e3a5f" stroke="#3b82f6" filter="url(#ds)"></rect>
+      <text x="140" y="392" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Parser</text>
+      <text x="140" y="410" fill="#93c5fd" font-size="11" text-anchor="middle">SQL → Parse Tree</text>
+
+      <!-- -->
+      <rect x="290" y="370" width="180" height="52" rx="10" fill="#1e3a5f" stroke="#3b82f6" filter="url(#ds)"></rect>
+      <text x="380" y="392" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Analyzer / Rewrite</text>
+      <text x="380" y="410" fill="#93c5fd" font-size="11" text-anchor="middle">Query Tree (QT)</text>
+
+      <!-- -->
+      <line x1="220" y1="396" x2="286" y2="396" stroke="#3b82f6" stroke-width="2" marker-end="url(#ahb)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="530" y="370" width="180" height="52" rx="10" fill="#1e3a5f" stroke="#3b82f6" filter="url(#ds)"></rect>
+      <text x="620" y="392" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Planner / Optimizer</text>
+      <text x="620" y="410" fill="#93c5fd" font-size="11" text-anchor="middle">Plan Tree</text>
+
+      <!-- -->
+      <line x1="470" y1="396" x2="526" y2="396" stroke="#3b82f6" stroke-width="2" marker-end="url(#ahb)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="530" y="450" width="180" height="52" rx="10" fill="#1e3a5f" stroke="#60a5fa" filter="url(#ds)"></rect>
+      <text x="620" y="472" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Executor</text>
+      <text x="620" y="490" fill="#93c5fd" font-size="11" text-anchor="middle">Thực thi truy vấn</text>
+
+      <!-- -->
+      <line x1="620" y1="422" x2="620" y2="446" stroke="#3b82f6" stroke-width="2" marker-end="url(#ahb)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="60" y="450" width="180" height="52" rx="10" fill="#1e3a5f" stroke="#60a5fa" filter="url(#ds)"></rect>
+      <text x="150" y="472" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Transaction Manager</text>
+      <text x="150" y="490" fill="#93c5fd" font-size="11" text-anchor="middle">Gán xid, SNAPSHOT</text>
+
+      <!-- -->
+      <rect x="290" y="450" width="180" height="52" rx="10" fill="#1e3a5f" stroke="#60a5fa" filter="url(#ds)"></rect>
+      <text x="380" y="472" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Lock Manager</text>
+      <text x="380" y="490" fill="#93c5fd" font-size="11" text-anchor="middle">Row / Table / Page locks</text>
+
+      <!-- -->
+      <line x1="530" y1="476" x2="474" y2="476" stroke="#60a5fa" stroke-width="1.5" marker-end="url(#ahb)" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="60" y="540" width="180" height="52" rx="10" fill="#1e3a5f" stroke="#60a5fa" filter="url(#ds)"></rect>
+      <text x="150" y="562" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">System Catalog</text>
+      <text x="150" y="580" fill="#93c5fd" font-size="11" text-anchor="middle">pg_class, pg_attribute...</text>
+
+      <!-- -->
+      <rect x="290" y="540" width="180" height="52" rx="10" fill="#1e3a5f" stroke="#60a5fa" filter="url(#ds)"></rect>
+      <text x="380" y="562" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Type System</text>
+      <text x="380" y="580" fill="#93c5fd" font-size="11" text-anchor="middle">pg_type, casts, I/O</text>
+
+      <!-- -->
+      <line x1="620" y1="422" x2="620" y2="436" stroke="none"></line>
+      <path d="M 530 400 L 500 400 L 500 530 L 240 530 L 240 536" stroke="#3b82f6" stroke-width="1" fill="none" marker-end="url(#ahb)" opacity=".5" stroke-dasharray="4 3"></path>
+
+      <!-- -->
+      <line x1="620" y1="502" x2="620" y2="690" stroke="#3b82f6" stroke-width="2" marker-end="url(#ahb)" class="arrow-animated" stroke-dasharray="6 4"></line>
+      <!-- -->
+      <line x1="380" y1="502" x2="380" y2="690" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#ahb)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="20" y="680" width="1020" height="260" rx="16" fill="none" stroke="#a855f7" stroke-width="2" stroke-dasharray="10 5" opacity=".5"></rect>
+      <text x="40" y="710" fill="#a855f7" font-size="15" font-weight="700">LAYER 3 — SHARED MEMORY (được chia sẻ giữa các Backend Processes)</text>
+
+      <!-- -->
+      <rect x="60" y="730" width="200" height="52" rx="10" fill="#3b0764" stroke="#a855f7" filter="url(#ds)"></rect>
+      <text x="160" y="752" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Shared Buffers</text>
+      <text x="160" y="770" fill="#d8b4fe" font-size="11" text-anchor="middle">Data cache (8KB pages)</text>
+
+      <!-- -->
+      <rect x="310" y="730" width="200" height="52" rx="10" fill="#3b0764" stroke="#a855f7" filter="url(#ds)"></rect>
+      <text x="410" y="752" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">WAL Buffers</text>
+      <text x="410" y="770" fill="#d8b4fe" font-size="11" text-anchor="middle">Write-Ahead Log cache</text>
+
+      <!-- -->
+      <rect x="560" y="730" width="180" height="52" rx="10" fill="#3b0764" stroke="#a855f7" filter="url(#ds)"></rect>
+      <text x="650" y="752" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">CLOG</text>
+      <text x="650" y="770" fill="#d8b4fe" font-size="11" text-anchor="middle">Commit Log (xid status)</text>
+
+      <!-- -->
+      <rect x="790" y="730" width="180" height="52" rx="10" fill="#3b0764" stroke="#a855f7" filter="url(#ds)"></rect>
+      <text x="880" y="752" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Subtrans</text>
+      <text x="880" y="770" fill="#d8b4fe" font-size="11" text-anchor="middle">Sub-transaction map</text>
+
+      <!-- -->
+      <rect x="60" y="820" width="200" height="52" rx="10" fill="#3b0764" stroke="#c084fc" filter="url(#ds)"></rect>
+      <text x="160" y="842" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Free Space Map</text>
+      <text x="160" y="860" fill="#d8b4fe" font-size="11" text-anchor="middle">FSM — page trống</text>
+
+      <!-- -->
+      <rect x="310" y="820" width="200" height="52" rx="10" fill="#3b0764" stroke="#c084fc" filter="url(#ds)"></rect>
+      <text x="410" y="842" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Visibility Map</text>
+      <text x="410" y="860" fill="#d8b4fe" font-size="11" text-anchor="middle">VM — all-visible</text>
+
+      <!-- -->
+      <rect x="560" y="820" width="180" height="52" rx="10" fill="#3b0764" stroke="#c084fc" filter="url(#ds)"></rect>
+      <text x="650" y="842" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Lock Table</text>
+      <text x="650" y="860" fill="#d8b4fe" font-size="11" text-anchor="middle">Shared lock structures</text>
+
+      <!-- -->
+      <rect x="790" y="820" width="180" height="52" rx="10" fill="#3b0764" stroke="#c084fc" filter="url(#ds)"></rect>
+      <text x="880" y="842" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">ProcArray</text>
+      <text x="880" y="860" fill="#d8b4fe" font-size="11" text-anchor="middle">Active transaction list</text>
+
+      <!-- -->
+      <line x1="160" y1="872" x2="160" y2="950" stroke="#a855f7" stroke-width="2" marker-end="url(#ahp)" class="arrow-animated" stroke-dasharray="6 4"></line>
+      <line x1="410" y1="782" x2="410" y2="820" stroke="#a855f7" stroke-width="1" opacity=".5"></line>
+      <line x1="410" y1="872" x2="410" y2="950" stroke="#a855f7" stroke-width="2" marker-end="url(#ahp)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="20" y="940" width="1020" height="200" rx="16" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="10 5" opacity=".5"></rect>
+      <text x="40" y="970" fill="#64748b" font-size="15" font-weight="700">LAYER 4 — AUXILIARY WORKERS (background processes)</text>
+
+      <!-- -->
+      <rect x="60" y="990" width="150" height="48" rx="10" fill="#1e293b" stroke="#64748b" filter="url(#ds)"></rect>
+      <text x="135" y="1010" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Checkpointer</text>
+      <text x="135" y="1026" fill="#94a3b8" font-size="10" text-anchor="middle">Shared → Disk</text>
+
+      <rect x="250" y="990" width="150" height="48" rx="10" fill="#1e293b" stroke="#64748b" filter="url(#ds)"></rect>
+      <text x="325" y="1010" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Background Writer</text>
+      <text x="325" y="1026" fill="#94a3b8" font-size="10" text-anchor="middle">Dirty page evict</text>
+
+      <rect x="440" y="990" width="150" height="48" rx="10" fill="#1e293b" stroke="#64748b" filter="url(#ds)"></rect>
+      <text x="515" y="1010" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">WAL Writer</text>
+      <text x="515" y="1026" fill="#94a3b8" font-size="10" text-anchor="middle">WAL → Disk</text>
+
+      <!-- -->
+      <rect x="60" y="1070" width="150" height="48" rx="10" fill="#1e293b" stroke="#94a3b8" filter="url(#ds)"></rect>
+      <text x="135" y="1090" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Autovacuum</text>
+      <text x="135" y="1106" fill="#94a3b8" font-size="10" text-anchor="middle">Dead tuples cleanup</text>
+
+      <rect x="250" y="1070" width="150" height="48" rx="10" fill="#1e293b" stroke="#94a3b8" filter="url(#ds)"></rect>
+      <text x="325" y="1090" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">WAL Sender</text>
+      <text x="325" y="1106" fill="#94a3b8" font-size="10" text-anchor="middle">Replication</text>
+
+      <rect x="440" y="1070" width="150" height="48" rx="10" fill="#1e293b" stroke="#94a3b8" filter="url(#ds)"></rect>
+      <text x="515" y="1090" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Stats Collector</text>
+      <text x="515" y="1106" fill="#94a3b8" font-size="10" text-anchor="middle">pg_stat_* views</text>
+
+      <!-- -->
+      <rect x="640" y="990" width="160" height="48" rx="10" fill="#1e293b" stroke="#94a3b8" filter="url(#ds)"></rect>
+      <text x="720" y="1010" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Logical Replication</text>
+      <text x="720" y="1026" fill="#94a3b8" font-size="10" text-anchor="middle">pgoutput plugin</text>
+
+      <rect x="640" y="1070" width="160" height="48" rx="10" fill="#1e293b" stroke="#94a3b8" filter="url(#ds)"></rect>
+      <text x="720" y="1090" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">Parallel Workers</text>
+      <text x="720" y="1106" fill="#94a3b8" font-size="10" text-anchor="middle">Parallel query exec</text>
+
+      <!-- -->
+      <line x1="135" y1="1118" x2="135" y2="1150" stroke="#64748b" stroke-width="2" marker-end="url(#ah)" class="arrow-animated" stroke-dasharray="6 4"></line>
+      <line x1="515" y1="1118" x2="515" y2="1150" stroke="#64748b" stroke-width="2" marker-end="url(#ah)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="20" y="1140" width="1020" height="200" rx="16" fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="10 5" opacity=".5"></rect>
+      <text x="40" y="1170" fill="#f97316" font-size="15" font-weight="700">LAYER 5 — DISK STORAGE</text>
+
+      <!-- -->
+      <rect x="60" y="1190" width="220" height="60" rx="10" fill="#431407" stroke="#f97316" filter="url(#ds)"></rect>
+      <text x="170" y="1214" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">Data Files</text>
+      <text x="170" y="1234" fill="#fdba74" font-size="11" text-anchor="middle">pg_data/base/ (Heap + Index)</text>
+
+      <!-- -->
+      <rect x="340" y="1190" width="220" height="60" rx="10" fill="#431407" stroke="#f97316" filter="url(#ds)"></rect>
+      <text x="450" y="1214" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">WAL Files</text>
+      <text x="450" y="1234" fill="#fdba74" font-size="11" text-anchor="middle">pg_data/pg_wal/ (Transaction log)</text>
+
+      <!-- -->
+      <rect x="620" y="1190" width="220" height="60" rx="10" fill="#431407" stroke="#fb923c" filter="url(#ds)" stroke-dasharray="6 3"></rect>
+      <text x="730" y="1214" fill="#fff" font-size="13" text-anchor="middle" font-weight="600">WAL Archive</text>
+      <text x="730" y="1234" fill="#fdba74" font-size="11" text-anchor="middle">PITR / Streaming Replication</text>
+
+      <!-- -->
+      <rect x="60" y="1270" width="220" height="48" rx="10" fill="#431407" stroke="#f97316" filter="url(#ds)"></rect>
+      <text x="170" y="1290" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">postgresql.conf</text>
+      <text x="170" y="1306" fill="#fdba74" font-size="10" text-anchor="middle">shared_buffers, wal_level...</text>
+
+      <!-- -->
+      <rect x="340" y="1270" width="220" height="48" rx="10" fill="#431407" stroke="#f97316" filter="url(#ds)"></rect>
+      <text x="450" y="1290" fill="#fff" font-size="12" text-anchor="middle" font-weight="600">pg_hba.conf</text>
+      <text x="450" y="1306" fill="#fdba74" font-size="10" text-anchor="middle">Authentication config</text>
+
+      <!-- -->
+      <line x1="560" y1="1220" x2="616" y2="1220" stroke="#f97316" stroke-width="1.5" marker-end="url(#aho)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <!-- -->
+      <line x1="160" y1="935" x2="160" y2="950" stroke="#94a3b8" stroke-width="1" opacity=".4"></line>
+      <line x1="410" y1="935" x2="410" y2="950" stroke="#94a3b8" stroke-width="1" opacity=".4"></line>
+
+      <!-- -->
+      <line x1="135" y1="1140" x2="170" y2="1186" stroke="#f97316" stroke-width="1.5" marker-end="url(#aho)" class="arrow-animated" stroke-dasharray="6 4"></line>
+      <line x1="515" y1="1140" x2="450" y2="1186" stroke="#f97316" stroke-width="1.5" marker-end="url(#aho)" class="arrow-animated" stroke-dasharray="6 4"></line>
+
+      <!-- -->
+      <rect x="856" y="1198" width="40" height="20" rx="6" fill="none" stroke="#eab308" stroke-width="2" stroke-dasharray="4 2"></rect>
+      <text x="876" y="1212" fill="#eab308" font-size="10" text-anchor="middle" font-weight="700">NEW</text>
+
+    </svg>
+  </div>
+
+
+<!-- -->
+<!-- -->
+</div></div></div><!--$--><!--/$--></main><script src="/_next/static/chunks/webpack-250a847b09e9766a.js" id="_R_" async=""></script><script>(self.__next_f=self.__next_f||[]).push([0])</script><script>self.__next_f.push([1,"1:\"$Sreact.fragment\"\n2:I[4153,[\"619\",\"static/chunks/619-ba102abea3e3d0e4.js\",\"177\",\"static/chunks/app/layout-95b5321ea3d1e8ed.js\"],\"SiteHeader\"]\n3:I[9766,[],\"\"]\n4:I[8924,[],\"\"]\n5:I[2619,[\"619\",\"static/chunks/619-ba102abea3e3d0e4.js\",\"405\",\"static/chunks/405-ac315ea73fddd58f.js\",\"563\",\"static/chunks/app/postgresql/flows/page-9674ff8d6b626e71.js\"],\"\"]\n6:I[9426,[\"619\",\"static/chunks/619-ba102abea3e3d0e4.js\",\"405\",\"static/chunks/405-ac315ea73fddd58f.js\",\"563\",\"static/chunks/app/postgresql/flows/page-9674ff8d6b626e71.js\"],\"PostgresqlFlowsDiagram\"]\n7:I[4431,[],\"OutletBoundary\"]\n9:I[5278,[],\"AsyncMetadataOutlet\"]\nb:I[4431,[],\"ViewportBoundary\"]\nd:I[4431,[],\"MetadataBoundary\"]\ne:\"$Sreact.suspense\"\n10:I[7150,[],\"\"]\n:HL[\"/_next/static/css/0e553609df0721cd.css\",\"style\"]\n"])</script><script>self.__next_f.push([1,"0:{\"P\":null,\"b\":\"3_LYjmKxSE98N0EOoC94E\",\"p\":\"\",\"c\":[\"\",\"postgresql\",\"flows\"],\"i\":false,\"f\":[[[\"\",{\"children\":[\"postgresql\",{\"children\":[\"flows\",{\"children\":[\"__PAGE__\",{}]}]}]},\"$undefined\",\"$undefined\",true],[\"\",[\"$\",\"$1\",\"c\",{\"children\":[[[\"$\",\"link\",\"0\",{\"rel\":\"stylesheet\",\"href\":\"/_next/static/css/0e553609df0721cd.css\",\"precedence\":\"next\",\"crossOrigin\":\"$undefined\",\"nonce\":\"$undefined\"}]],[\"$\",\"html\",null,{\"lang\":\"vi\",\"children\":[\"$\",\"body\",null,{\"className\":\"antialiased min-h-screen bg-slate-950\",\"children\":[[\"$\",\"a\",null,{\"href\":\"#main-content\",\"className\":\"sr-only left-4 top-4 z-[300] rounded-md bg-slate-800 px-3 py-2 text-sm text-white ring-1 ring-slate-600 focus:not-sr-only focus:absolute focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-sky-500/80\",\"children\":\"Bỏ qua đến nội dung\"}],[\"$\",\"$L2\",null,{}],[\"$\",\"main\",null,{\"id\":\"main-content\",\"children\":[\"$\",\"$L3\",null,{\"parallelRouterKey\":\"children\",\"error\":\"$undefined\",\"errorStyles\":\"$undefined\",\"errorScripts\":\"$undefined\",\"template\":[\"$\",\"$L4\",null,{}],\"templateStyles\":\"$undefined\",\"templateScripts\":\"$undefined\",\"notFound\":[[[\"$\",\"title\",null,{\"children\":\"404: This page could not be found.\"}],[\"$\",\"div\",null,{\"style\":{\"fontFamily\":\"system-ui,\\\"Segoe UI\\\",Roboto,Helvetica,Arial,sans-serif,\\\"Apple Color Emoji\\\",\\\"Segoe UI Emoji\\\"\",\"height\":\"100vh\",\"textAlign\":\"center\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"center\"},\"children\":[\"$\",\"div\",null,{\"children\":[[\"$\",\"style\",null,{\"dangerouslySetInnerHTML\":{\"__html\":\"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}\"}}],[\"$\",\"h1\",null,{\"className\":\"next-error-h1\",\"style\":{\"display\":\"inline-block\",\"margin\":\"0 20px 0 0\",\"padding\":\"0 23px 0 0\",\"fontSize\":24,\"fontWeight\":500,\"verticalAlign\":\"top\",\"lineHeight\":\"49px\"},\"children\":404}],[\"$\",\"div\",null,{\"style\":{\"display\":\"inline-block\"},\"children\":[\"$\",\"h2\",null,{\"style\":{\"fontSize\":14,\"fontWeight\":400,\"lineHeight\":\"49px\",\"margin\":0},\"children\":\"This page could not be found.\"}]}]]}]}]],[]],\"forbidden\":\"$undefined\",\"unauthorized\":\"$undefined\"}]}]]}]}]]}],{\"children\":[\"postgresql\",[\"$\",\"$1\",\"c\",{\"children\":[null,[\"$\",\"$L3\",null,{\"parallelRouterKey\":\"children\",\"error\":\"$undefined\",\"errorStyles\":\"$undefined\",\"errorScripts\":\"$undefined\",\"template\":[\"$\",\"$L4\",null,{}],\"templateStyles\":\"$undefined\",\"templateScripts\":\"$undefined\",\"notFound\":\"$undefined\",\"forbidden\":\"$undefined\",\"unauthorized\":\"$undefined\"}]]}],{\"children\":[\"flows\",[\"$\",\"$1\",\"c\",{\"children\":[null,[\"$\",\"$L3\",null,{\"parallelRouterKey\":\"children\",\"error\":\"$undefined\",\"errorStyles\":\"$undefined\",\"errorScripts\":\"$undefined\",\"template\":[\"$\",\"$L4\",null,{}],\"templateStyles\":\"$undefined\",\"templateScripts\":\"$undefined\",\"notFound\":\"$undefined\",\"forbidden\":\"$undefined\",\"unauthorized\":\"$undefined\"}]]}],{\"children\":[\"__PAGE__\",[\"$\",\"$1\",\"c\",{\"children\":[[[\"$\",\"div\",null,{\"className\":\"mx-auto max-w-6xl px-4 pb-4 pt-8\",\"children\":[[\"$\",\"nav\",null,{\"aria-label\":\"Breadcrumb\",\"className\":\"mb-6 text-sm text-slate-500\",\"children\":[[\"$\",\"span\",\"Hub-0\",{\"children\":[null,[\"$\",\"$L5\",null,{\"href\":\"/\",\"className\":\"rounded-sm hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80\",\"children\":\"Hub\"}]]}],[\"$\",\"span\",\"PostgreSQL-1\",{\"children\":[[\"$\",\"span\",null,{\"className\":\"mx-2\",\"children\":\"/\"}],[\"$\",\"$L5\",null,{\"href\":\"/postgresql\",\"className\":\"rounded-sm hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80\",\"children\":\"PostgreSQL\"}]]}],[\"$\",\"span\",\"Luồng xử lý-2\",{\"children\":[[\"$\",\"span\",null,{\"className\":\"mx-2\",\"children\":\"/\"}],[\"$\",\"span\",null,{\"className\":\"text-slate-400\",\"children\":\"Luồng xử lý\"}]]}]]}],[\"$\",\"h1\",null,{\"className\":\"text-2xl font-bold text-white\",\"children\":\"PostgreSQL — Diagram luồng (INSERT / UPDATE / DELETE / MVCC)\"}],[\"$\",\"p\",null,{\"className\":\"mt-2 max-w-3xl text-slate-400\",\"children\":\"Port từ tài liệu HTML gốc — điều hướng bằng các tab phía trên.\"}]]}],[\"$\",\"$L6\",null,{}]],null,[\"$\",\"$L7\",null,{\"children\":[\"$L8\",[\"$\",\"$L9\",null,{\"promise\":\"$@a\"}]]}]]}],{},null,false]},null,false]},null,false]},null,false],[\"$\",\"$1\",\"h\",{\"children\":[null,[[\"$\",\"$Lb\",null,{\"children\":\"$Lc\"}],[\"$\",\"meta\",null,{\"name\":\"next-size-adjust\",\"content\":\"\"}]],[\"$\",\"$Ld\",null,{\"children\":[\"$\",\"div\",null,{\"hidden\":true,\"children\":[\"$\",\"$e\",null,{\"fallback\":null,\"children\":\"$Lf\"}]}]}]]}],false]],\"m\":\"$undefined\",\"G\":[\"$10\",[]],\"s\":false,\"S\":true}\n"])</script><script>self.__next_f.push([1,"c:[[\"$\",\"meta\",\"0\",{\"charSet\":\"utf-8\"}],[\"$\",\"meta\",\"1\",{\"name\":\"viewport\",\"content\":\"width=device-width, initial-scale=1\"}]]\n8:null\n"])</script><script>self.__next_f.push([1,"a:{\"metadata\":[[\"$\",\"title\",\"0\",{\"children\":\"PostgreSQL — Luồng xử lý (diagram) · DevOps Lab\"}],[\"$\",\"meta\",\"1\",{\"name\":\"description\",\"content\":\"Tài liệu tương tác: AWS EKS/NLB, PostgreSQL — học DevOps theo chủ đề.\"}]],\"error\":null,\"digest\":\"$undefined\"}\n"])</script><script>self.__next_f.push([1,"f:\"$a:metadata\"\n"])</script></body></html>

@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deep Dive: WireGuard vs Tailscale vs Teleport</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e14;
+    --bg2: #0f1520;
+    --bg3: #141c2b;
+    --panel: #19223a;
+    --border: #1f2d47;
+    --border2: #243354;
+    --text: #cdd6f4;
+    --text-dim: #6b7fa3;
+    --text-muted: #3d4f70;
+    --wg: #4fc3f7;
+    --wg-bg: rgba(79, 195, 247, 0.07);
+    --wg-glow: rgba(79, 195, 247, 0.15);
+    --ts: #a3e635;
+    --ts-bg: rgba(163, 230, 53, 0.07);
+    --ts-glow: rgba(163, 230, 53, 0.15);
+    --tp: #fb923c;
+    --tp-bg: rgba(251, 146, 60, 0.07);
+    --tp-glow: rgba(251, 146, 60, 0.15);
+    --ok: #4ade80;
+    --warn: #facc15;
+    --bad: #f87171;
+    --accent: #818cf8;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.7;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 20% -10%, rgba(79,195,247,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 110%, rgba(251,146,60,0.04) 0%, transparent 60%);
+  }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 32px;
+    margin-bottom: 48px;
+    position: relative;
+  }
+  .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: clamp(22px, 4vw, 36px);
+    font-weight: 700;
+    color: #e2e8f0;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  h1 span.slash { color: var(--text-muted); font-weight: 300; margin: 0 6px; }
+  .hero-sub {
+    margin-top: 12px;
+    color: var(--text-dim);
+    font-size: 13px;
+    max-width: 600px;
+  }
+  .badges {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px;
+  }
+  .badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 3px;
+    border: 1px solid;
+    letter-spacing: 0.05em;
+  }
+  .badge.wg  { color: var(--wg);  border-color: var(--wg);  background: var(--wg-bg); }
+  .badge.ts  { color: var(--ts);  border-color: var(--ts);  background: var(--ts-bg); }
+  .badge.tp  { color: var(--tp);  border-color: var(--tp);  background: var(--tp-bg); }
+
+  /* ── Section ── */
+  section { margin-bottom: 56px; }
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #e2e8f0;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h2 .num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    border: 1px solid var(--border2);
+    padding: 2px 7px;
+    border-radius: 3px;
+  }
+  h3 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    margin-bottom: 10px;
+    color: #c8d3f5;
+  }
+
+  /* ── Cards row ── */
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 720px) { .cards { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .card.wg::before { background: var(--wg); box-shadow: 0 0 12px var(--wg-glow); }
+  .card.ts::before { background: var(--ts); box-shadow: 0 0 12px var(--ts-glow); }
+  .card.tp::before { background: var(--tp); box-shadow: 0 0 12px var(--tp-glow); }
+
+  .card-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .card.wg .card-title { color: var(--wg); }
+  .card.ts .card-title { color: var(--ts); }
+  .card.tp .card-title { color: var(--tp); }
+
+  .card-role {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    margin-bottom: 16px;
+  }
+  .card p { font-size: 13px; color: var(--text-dim); }
+
+  .prop { margin-bottom: 10px; }
+  .prop-key {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .prop-val { font-size: 13px; color: var(--text); }
+
+  /* ── Comparison Table ── */
+  .tbl-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  thead th {
+    background: var(--bg3);
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border2);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+  }
+  thead th:nth-child(2) { color: var(--wg); }
+  thead th:nth-child(3) { color: var(--ts); }
+  thead th:nth-child(4) { color: var(--tp); }
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:hover { background: var(--bg3); }
+  tbody td { padding: 10px 14px; color: var(--text-dim); vertical-align: top; }
+  tbody td:first-child { color: var(--text-muted); font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; }
+
+  /* ── Status badges ── */
+  .ok, .bad, .warn, .cond {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-family: var(--mono);
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 3px;
+  }
+  .ok   { color: var(--ok);   background: rgba(74,222,128,0.08); }
+  .bad  { color: var(--bad);  background: rgba(248,113,113,0.08); }
+  .warn { color: var(--warn); background: rgba(250,204,21,0.08); }
+  .cond { color: var(--accent); background: rgba(129,140,248,0.08); }
+
+  /* ── Crypto block ── */
+  .crypto-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+  @media (max-width: 720px) { .crypto-grid { grid-template-columns: 1fr; } }
+  .crypto-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+  }
+  .crypto-card h3 { margin-bottom: 12px; }
+  .algo-list { list-style: none; }
+  .algo-list li {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+  .algo-list li:last-child { border-bottom: none; }
+  .algo-list li span.dot {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+  }
+  .algo-list li.fips span.dot { background: var(--ok); }
+  .algo-list li.nonfips span.dot { background: var(--bad); }
+  .algo-list li.note { color: var(--text-muted); font-size: 11px; }
+
+  /* ── License section ── */
+  .lic-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+  @media (max-width: 720px) { .lic-grid { grid-template-columns: 1fr; } }
+
+  .lic-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .lic-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .lic-card:hover::after { opacity: 1; }
+  .lic-name {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 4px;
+  }
+  .lic-card.wg .lic-name { color: var(--wg); }
+  .lic-card.ts .lic-name { color: var(--ts); }
+  .lic-card.tp .lic-name { color: var(--tp); }
+  .lic-type {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    margin-bottom: 16px;
+  }
+  .lic-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .lic-row .icon { flex-shrink: 0; margin-top: 2px; }
+
+  .lic-tiers { margin-top: 16px; }
+  .tier {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 8px;
+    background: var(--bg3);
+  }
+  .tier-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+  .tier.free .tier-name { color: var(--ok); }
+  .tier.paid .tier-name { color: var(--warn); }
+  .tier.enterprise .tier-name { color: var(--tp); }
+  .tier-features { list-style: none; }
+  .tier-features li {
+    font-size: 12px;
+    color: var(--text-dim);
+    padding: 2px 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .tier-features li::before { content: '–'; color: var(--text-muted); flex-shrink: 0; }
+
+  /* ── License comparison table ── */
+  .lic-compare { margin-top: 24px; }
+  .lic-compare table { font-size: 12px; }
+  .lic-compare thead th { font-size: 10px; }
+  .lic-compare tbody td { padding: 8px 14px; }
+
+  /* ── Use case matrix ── */
+  .matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .matrix { grid-template-columns: 1fr; } }
+  .uc-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 13px;
+  }
+  .uc-card h4 { color: var(--accent); font-size: 12px; font-family: var(--mono); margin-bottom: 8px; }
+  .rec {
+    display: flex; gap: 10px; align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .rec:last-child { border-bottom: none; }
+  .rec .tool-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    font-weight: 600;
+    min-width: 72px;
+    text-align: center;
+  }
+  .rec .tool-tag.wg  { background: var(--wg-bg);  color: var(--wg);  border: 1px solid var(--wg); }
+  .rec .tool-tag.ts  { background: var(--ts-bg);  color: var(--ts);  border: 1px solid var(--ts); }
+  .rec .tool-tag.tp  { background: var(--tp-bg);  color: var(--tp);  border: 1px solid var(--tp); }
+  .rec .tool-tag.combo { background: rgba(129,140,248,0.08); color: var(--accent); border: 1px solid var(--accent); }
+
+  /* ── Pattern block ── */
+  .pattern-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .pattern-grid { grid-template-columns: 1fr; } }
+  .pattern {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 18px;
+  }
+  .pattern h4 { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-bottom: 12px; letter-spacing: 0.1em; }
+  .flow {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 12px;
+  }
+  .flow-box {
+    padding: 5px 12px;
+    border-radius: 4px;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+  .flow-box.wg  { background: var(--wg-bg);  color: var(--wg);  border-color: var(--wg); }
+  .flow-box.ts  { background: var(--ts-bg);  color: var(--ts);  border-color: var(--ts); }
+  .flow-box.tp  { background: var(--tp-bg);  color: var(--tp);  border-color: var(--tp); }
+  .flow-box.neutral { background: rgba(129,140,248,0.08); color: var(--accent); border-color: var(--accent); }
+  .flow-arrow { color: var(--text-muted); font-size: 16px; }
+  .flow-role { font-size: 11px; color: var(--text-muted); margin-top: 10px; }
+
+  /* ── Insight ── */
+  .insight {
+    background: var(--bg3);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 6px 6px 0;
+    padding: 14px 18px;
+    margin: 14px 0;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .insight strong { color: var(--text); }
+
+  /* ── Verdict table ── */
+  .verdict {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .verdict-row {
+    display: grid;
+    grid-template-columns: 120px 1fr 1fr;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .verdict-row:last-child { border-bottom: none; }
+  .verdict-row.head { background: var(--bg2); }
+  .v-cell { padding: 12px 16px; font-size: 12px; }
+  .v-cell.head { font-family: var(--mono); font-size: 10px; color: var(--text-muted); letter-spacing: 0.1em; }
+  .v-cell:first-child { font-family: var(--mono); font-size: 11px; color: var(--text-muted); border-right: 1px solid var(--border); }
+
+  /* ── Divider ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 3px;
+    color: var(--accent);
+  }
+
+  .callout {
+    background: rgba(251,146,60,0.06);
+    border: 1px solid rgba(251,146,60,0.25);
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 12px 0;
+  }
+  .callout strong { color: var(--tp); }
+
+  .footnote {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="tag">// SRE Deep Dive — Network Security Primitives</div>
+    <h1>WireGuard<span class="slash">/</span>Tailscale<span class="slash">/</span>Teleport</h1>
+    <p class="hero-sub">Architecture, cryptography, FIPS compliance, licensing model, và use-case matrix cho production environments.</p>
+    <div class="badges">
+      <span class="badge wg">WireGuard · VPN Primitive</span>
+      <span class="badge ts">Tailscale · Mesh Overlay</span>
+      <span class="badge tp">Teleport · Zero Trust Proxy</span>
+    </div>
+  </header>
+
+  <!-- 1. Overview Cards -->
+  <section>
+    <div class="section-label">01 / Overview</div>
+    <h2><span class="num">§1</span> Vai trò & Định nghĩa</h2>
+    <div class="cards">
+      <div class="card wg">
+        <div class="card-title">WireGuard</div>
+        <div class="card-role">Crypto Tunnel Primitive</div>
+        <div class="prop"><div class="prop-key">Layer</div><div class="prop-val">L3 Network (kernel)</div></div>
+        <div class="prop"><div class="prop-key">Trust Unit</div><div class="prop-val">Public Key</div></div>
+        <div class="prop"><div class="prop-key">Control Plane</div><div class="prop-val">None — self-managed</div></div>
+        <div class="prop"><div class="prop-key">LOC</div><div class="prop-val">~4,000 lines</div></div>
+      </div>
+      <div class="card ts">
+        <div class="card-title">Tailscale</div>
+        <div class="card-role">Mesh Overlay VPN</div>
+        <div class="prop"><div class="prop-key">Layer</div><div class="prop-val">Network Overlay</div></div>
+        <div class="prop"><div class="prop-key">Trust Unit</div><div class="prop-val">Identity + Key</div></div>
+        <div class="prop"><div class="prop-key">Control Plane</div><div class="prop-val">Cloud (coordination)</div></div>
+        <div class="prop"><div class="prop-key">Data Plane</div><div class="prop-val">WireGuard</div></div>
+      </div>
+      <div class="card tp">
+        <div class="card-title">Teleport</div>
+        <div class="card-role">Zero Trust Access Platform</div>
+        <div class="prop"><div class="prop-key">Layer</div><div class="prop-key">Application Layer</div></div>
+        <div class="prop"><div class="prop-key">Trust Unit</div><div class="prop-val">Identity + Short-lived Cert</div></div>
+        <div class="prop"><div class="prop-key">Control Plane</div><div class="prop-val">Self-host hoặc Cloud</div></div>
+        <div class="prop"><div class="prop-key">Scope</div><div class="prop-val">SSH · K8s · DB · Web</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Architecture -->
+  <section>
+    <div class="section-label">02 / Architecture</div>
+    <h2><span class="num">§2</span> So sánh Kiến trúc</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>WireGuard</th>
+            <th>Tailscale</th>
+            <th>Teleport</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Network Model</td>
+            <td>Point-to-point tunnel</td>
+            <td>Full mesh (P2P)</td>
+            <td>Proxy — không có network tunnel</td>
+          </tr>
+          <tr>
+            <td>Kernel vs Userspace</td>
+            <td>Kernel module (Linux) / wireguard-go</td>
+            <td>Userspace (wireguard-go)</td>
+            <td>Userspace daemon</td>
+          </tr>
+          <tr>
+            <td>NAT Traversal</td>
+            <td>Manual (port forward)</td>
+            <td>Automatic (STUN + DERP)</td>
+            <td>N/A — proxy model</td>
+          </tr>
+          <tr>
+            <td>Relay Fallback</td>
+            <td>Không</td>
+            <td>DERP servers</td>
+            <td>N/A</td>
+          </tr>
+          <tr>
+            <td>IP Allocation</td>
+            <td>Manual config</td>
+            <td>100.x.x.x (auto)</td>
+            <td>Không expose IP</td>
+          </tr>
+          <tr>
+            <td>Attack Surface</td>
+            <td>Full network path</td>
+            <td>Filtered network (ACL)</td>
+            <td>Zero network exposure</td>
+          </tr>
+          <tr>
+            <td>Session Management</td>
+            <td>Stateless handshake</td>
+            <td>Managed sessions</td>
+            <td>Cert-based sessions</td>
+          </tr>
+          <tr>
+            <td>Audit Log</td>
+            <td>Không</td>
+            <td>Basic</td>
+            <td>Full (who, what, when)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 3. Cryptography -->
+  <section>
+    <div class="section-label">03 / Cryptography</div>
+    <h2><span class="num">§3</span> Cryptographic Stack</h2>
+    <div class="crypto-grid">
+      <div class="crypto-card">
+        <h3 style="color: var(--wg)">WireGuard <span style="font-size:10px; color: var(--text-muted); font-weight:400;">(default)</span></h3>
+        <ul class="algo-list">
+          <li class="nonfips"><span class="dot"></span>ChaCha20 (stream cipher)</li>
+          <li class="nonfips"><span class="dot"></span>Poly1305 (MAC)</li>
+          <li class="nonfips"><span class="dot"></span>Curve25519 (ECDH)</li>
+          <li class="nonfips"><span class="dot"></span>BLAKE2s (hash)</li>
+          <li class="nonfips"><span class="dot"></span>SipHash24 (hashtable)</li>
+          <li class="note">— Không dùng AES, RSA, NIST curves</li>
+          <li class="note">— Non-negotiable (by design)</li>
+        </ul>
+        <div style="margin-top:10px; padding:8px 10px; background: rgba(79,195,247,0.06); border:1px solid rgba(79,195,247,0.2); border-radius:5px;">
+          <div style="font-family:var(--mono); font-size:10px; color:var(--wg); margin-bottom:5px; letter-spacing:0.08em;">+ wolfCrypt FIPS MODE</div>
+          <ul class="algo-list" style="margin:0;">
+            <li class="fips"><span class="dot"></span>AES-256-GCM (replaces ChaCha20)</li>
+            <li class="fips"><span class="dot"></span>ECC P-256 (replaces Curve25519)</li>
+            <li class="fips"><span class="dot"></span>SHA-256 (replaces BLAKE2s)</li>
+            <li class="note">— FIPS 140-3 certified module</li>
+            <li class="note">— Hardware AES acceleration</li>
+          </ul>
+        </div>
+      </div>
+      <div class="crypto-card">
+        <h3 style="color: var(--ts)">Tailscale</h3>
+        <ul class="algo-list">
+          <li class="nonfips"><span class="dot"></span>WireGuard crypto (default)</li>
+          <li class="fips"><span class="dot"></span>AES-256-GCM (enterprise mode)</li>
+          <li class="fips"><span class="dot"></span>P-256 / P-384 (enterprise)</li>
+          <li class="fips"><span class="dot"></span>SHA-256 / SHA-384</li>
+          <li class="note">— BoringCrypto (Google's FIPS fork)</li>
+          <li class="note">— OpenSSL FIPS module option</li>
+          <li class="note">— tsnet library cho embedded use</li>
+        </ul>
+      </div>
+      <div class="crypto-card">
+        <h3 style="color: var(--tp)">Teleport</h3>
+        <ul class="algo-list">
+          <li class="fips"><span class="dot"></span>TLS 1.2 / 1.3</li>
+          <li class="fips"><span class="dot"></span>AES-256-GCM</li>
+          <li class="fips"><span class="dot"></span>ECDSA P-256 / P-384</li>
+          <li class="fips"><span class="dot"></span>RSA-2048 / 4096</li>
+          <li class="fips"><span class="dot"></span>SHA-256 / SHA-384</li>
+          <li class="note">— X.509 certificates</li>
+          <li class="note">— OpenSSL FIPS 140-3 module</li>
+        </ul>
+      </div>
+    </div>
+    <div class="insight" style="margin-top: 16px;">
+      <strong>Key Insight:</strong> WireGuard chọn crypto "tốt nhất về mặt kỹ thuật" còn FIPS chọn crypto "được chính phủ phê duyệt". Đây là xung đột triết lý, không phải lỗi kỹ thuật. Jason Donenfeld intentionally không support NIST curves vì lo ngại backdoor. <strong>wolfCrypt (Oct 2024)</strong> là giải pháp đầu tiên bridge gap này — swap toàn bộ crypto stack của WireGuard sang FIPS 140-3 certified algorithms mà không thay đổi WireGuard architecture.
+    </div>
+  </section>
+
+  <!-- 4. FIPS -->
+  <section>
+    <div class="section-label">04 / FIPS 140-3</div>
+    <h2><span class="num">§4</span> FIPS Compliance Deep Dive</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Criteria</th>
+            <th>WireGuard</th>
+            <th>Tailscale</th>
+            <th>Teleport</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>FIPS 140-3 Status</td>
+            <td><span class="warn">⚠ Via wolfCrypt</span></td>
+            <td><span class="warn">⚠ Conditional</span></td>
+            <td><span class="ok">✓ Achievable</span></td>
+          </tr>
+          <tr>
+            <td>Default Crypto</td>
+            <td>ChaCha20 (non-FIPS)</td>
+            <td>ChaCha20 (non-FIPS)</td>
+            <td>AES / TLS (FIPS-ok)</td>
+          </tr>
+          <tr>
+            <td>FIPS Mode Availability</td>
+            <td>wolfCrypt integration (Oct 2024)</td>
+            <td>Enterprise plan only</td>
+            <td>Native support</td>
+          </tr>
+          <tr>
+            <td>Crypto Module</td>
+            <td>wolfCrypt FIPS 140-3</td>
+            <td>BoringCrypto / OpenSSL FIPS</td>
+            <td>OpenSSL FIPS 140-3</td>
+          </tr>
+          <tr>
+            <td>Data Plane Crypto</td>
+            <td>WireGuard only</td>
+            <td>Switchable (enterprise)</td>
+            <td>TLS (compliant)</td>
+          </tr>
+          <tr>
+            <td>FedRAMP Suitability</td>
+            <td><span class="warn">⚠ Possible (wolfCrypt)</span></td>
+            <td><span class="warn">⚠ Partial</span></td>
+            <td><span class="ok">✓ Yes</span></td>
+          </tr>
+          <tr>
+            <td>DoD / NIST 800-53</td>
+            <td><span class="warn">⚠ Possible (wolfCrypt)</span></td>
+            <td><span class="warn">⚠ Depends</span></td>
+            <td><span class="ok">✓ Supported</span></td>
+          </tr>
+          <tr>
+            <td>SOC2 / ISO 27001</td>
+            <td>Out of scope</td>
+            <td>Possible with audit log addon</td>
+            <td>Native — full audit trail</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout" style="margin-top: 14px;">
+      <strong>Lưu ý FedRAMP:</strong> Nếu bạn cần FedRAMP High hoặc DoD IL4+, Tailscale vẫn có rủi ro ở data plane WireGuard. Teleport + HSM là path an toàn hơn cho regulated environments. Với wolfCrypt + WireGuard, path mới đang hình thành — nhưng cần đánh giá kỹ endpoint homogeneity requirement.
+    </div>
+  </section>
+
+  <!-- 4b. wolfCrypt Deep Dive -->
+  <section>
+    <div class="section-label">04b / wolfCrypt × WireGuard</div>
+    <h2><span class="num">§4b</span> FIPS-Certified WireGuard via wolfCrypt — Deep Dive</h2>
+
+    <!-- Context banner -->
+    <div style="background: linear-gradient(135deg, rgba(79,195,247,0.08) 0%, rgba(129,140,248,0.06) 100%); border: 1px solid rgba(79,195,247,0.25); border-radius: 8px; padding: 16px 20px; margin-bottom: 24px; display:flex; gap:16px; align-items:flex-start;">
+      <div style="font-family:var(--mono); font-size:24px; color:var(--wg); flex-shrink:0;">🔐</div>
+      <div>
+        <div style="font-family:var(--mono); font-size:11px; color:var(--wg); letter-spacing:0.1em; margin-bottom:6px;">wolfSSL · October 2, 2024</div>
+        <div style="font-size:13px; color:var(--text-dim);">wolfCrypt là cryptographic library đầu tiên cung cấp FIPS 140-3 certified path cho WireGuard, bằng cách <strong style="color:var(--text)">swap toàn bộ crypto primitives</strong> trong khi giữ nguyên WireGuard protocol architecture, handshake flow, và kernel integration.</div>
+      </div>
+    </div>
+
+    <!-- Crypto swap table -->
+    <h3 style="margin-bottom: 12px; color: var(--text);">Crypto Swap: Default vs wolfCrypt FIPS</h3>
+    <div class="tbl-wrap" style="margin-bottom: 24px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Function</th>
+            <th>WireGuard Default</th>
+            <th>wolfCrypt FIPS Replacement</th>
+            <th>FIPS 140-3</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Symmetric Encryption</td>
+            <td style="color:var(--bad); font-family:var(--mono); font-size:12px;">ChaCha20-Poly1305</td>
+            <td style="color:var(--ok); font-family:var(--mono); font-size:12px;">AES-256-GCM</td>
+            <td><span class="ok">✓ FIPS</span></td>
+            <td>Hardware AES acceleration khả dụng (AES-NI, ARM CE)</td>
+          </tr>
+          <tr>
+            <td>Key Exchange (ECDH)</td>
+            <td style="color:var(--bad); font-family:var(--mono); font-size:12px;">Curve25519</td>
+            <td style="color:var(--ok); font-family:var(--mono); font-size:12px;">ECC P-256</td>
+            <td><span class="ok">✓ FIPS</span></td>
+            <td>NIST P-256, FIPS-approved ECDH</td>
+          </tr>
+          <tr>
+            <td>Hash / PRF</td>
+            <td style="color:var(--bad); font-family:var(--mono); font-size:12px;">BLAKE2s</td>
+            <td style="color:var(--ok); font-family:var(--mono); font-size:12px;">SHA-256</td>
+            <td><span class="ok">✓ FIPS</span></td>
+            <td>SHA-2 family, NIST SP 800-107</td>
+          </tr>
+          <tr>
+            <td>MAC</td>
+            <td style="color:var(--bad); font-family:var(--mono); font-size:12px;">Poly1305</td>
+            <td style="color:var(--ok); font-family:var(--mono); font-size:12px;">GMAC (via AES-GCM)</td>
+            <td><span class="ok">✓ FIPS</span></td>
+            <td>Integrated trong AES-GCM AEAD</td>
+          </tr>
+          <tr>
+            <td>Hashtable Protection</td>
+            <td style="color:var(--bad); font-family:var(--mono); font-size:12px;">SipHash24</td>
+            <td style="color:var(--text-muted); font-family:var(--mono); font-size:12px;">Unchanged / HMAC-SHA256</td>
+            <td><span class="warn">⚠ N/A</span></td>
+            <td>Internal DoS protection, không cần FIPS</td>
+          </tr>
+          <tr>
+            <td>Digital Signature</td>
+            <td style="color:var(--text-muted);">N/A (public key only)</td>
+            <td style="color:var(--ok); font-family:var(--mono); font-size:12px;">ECDSA P-256</td>
+            <td><span class="ok">✓ FIPS</span></td>
+            <td>Nếu cần cert-based auth</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Architecture diagram: before/after -->
+    <h3 style="margin-bottom: 14px; color: var(--text);">Integration Architecture</h3>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px;">
+      <!-- Before -->
+      <div style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:18px;">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--bad); letter-spacing:0.1em; margin-bottom:12px;">BEFORE — Standard WireGuard</div>
+        <div style="display:flex; flex-direction:column; gap:6px; font-family:var(--mono); font-size:12px;">
+          <div style="padding:8px 12px; background:var(--bg3); border:1px solid var(--border2); border-radius:4px; color:var(--text-dim);">WireGuard Kernel Module</div>
+          <div style="text-align:center; color:var(--text-muted); font-size:16px;">↕</div>
+          <div style="padding:8px 12px; background:rgba(248,113,113,0.08); border:1px solid rgba(248,113,113,0.3); border-radius:4px; color:var(--bad);">zinc crypto (ChaCha20, Curve25519, BLAKE2s)</div>
+          <div style="text-align:center; color:var(--text-muted); font-size:16px;">↕</div>
+          <div style="padding:8px 12px; background:var(--bg3); border:1px solid var(--border2); border-radius:4px; color:var(--text-dim);">Network Interface (wg0)</div>
+        </div>
+        <div style="margin-top:10px; font-size:11px; color:var(--bad);">✗ Non-FIPS · Non-NIST crypto</div>
+      </div>
+      <!-- After -->
+      <div style="background:var(--panel); border:1px solid rgba(79,195,247,0.3); border-radius:8px; padding:18px;">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--ok); letter-spacing:0.1em; margin-bottom:12px;">AFTER — WireGuard + wolfCrypt</div>
+        <div style="display:flex; flex-direction:column; gap:6px; font-family:var(--mono); font-size:12px;">
+          <div style="padding:8px 12px; background:var(--bg3); border:1px solid var(--border2); border-radius:4px; color:var(--text-dim);">WireGuard Kernel Module <span style="color:var(--text-muted)">(unchanged)</span></div>
+          <div style="text-align:center; color:var(--text-muted); font-size:16px;">↕</div>
+          <div style="padding:8px 12px; background:rgba(74,222,128,0.08); border:1px solid rgba(74,222,128,0.3); border-radius:4px; color:var(--ok);">wolfCrypt FIPS 140-3 (AES-GCM, P-256, SHA-256)</div>
+          <div style="text-align:center; color:var(--text-muted); font-size:16px;">↕</div>
+          <div style="padding:8px 12px; background:rgba(74,222,128,0.05); border:1px solid rgba(74,222,128,0.2); border-radius:4px; color:var(--ok);">Hardware Accel (AES-NI / ARM CE)</div>
+          <div style="text-align:center; color:var(--text-muted); font-size:16px;">↕</div>
+          <div style="padding:8px 12px; background:var(--bg3); border:1px solid var(--border2); border-radius:4px; color:var(--text-dim);">Network Interface (wg0)</div>
+        </div>
+        <div style="margin-top:10px; font-size:11px; color:var(--ok);">✓ FIPS 140-3 · NIST-approved · HW accelerated</div>
+      </div>
+    </div>
+
+    <!-- Critical Constraint -->
+    <h3 style="margin-bottom: 12px; color: var(--text);">Critical Constraint: FIPS-only Homogeneity</h3>
+    <div class="callout" style="margin-bottom: 16px;">
+      <strong>⚠ FIPS endpoint chỉ communicate với FIPS endpoint.</strong> Đây là design requirement, không phải bug. Một WireGuard peer dùng wolfCrypt FIPS mode <em>không thể</em> handshake với peer dùng default ChaCha20 stack — vì cipher suite khác nhau hoàn toàn. Phải migrate toàn bộ mesh hoặc dùng separate FIPS segment.
+    </div>
+    <div class="tbl-wrap" style="margin-bottom: 24px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Scenario</th>
+            <th>FIPS Peer A</th>
+            <th>Standard Peer B</th>
+            <th>Compatible?</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Both wolfCrypt FIPS</td>
+            <td style="color:var(--ok);">AES-GCM / P-256</td>
+            <td style="color:var(--ok);">AES-GCM / P-256</td>
+            <td><span class="ok">✓ Yes</span></td>
+          </tr>
+          <tr>
+            <td>Mixed (FIPS + Standard)</td>
+            <td style="color:var(--ok);">AES-GCM / P-256</td>
+            <td style="color:var(--bad);">ChaCha20 / Curve25519</td>
+            <td><span class="bad">✗ Incompatible</span></td>
+          </tr>
+          <tr>
+            <td>Both Standard WireGuard</td>
+            <td style="color:var(--bad);">ChaCha20 / Curve25519</td>
+            <td style="color:var(--bad);">ChaCha20 / Curve25519</td>
+            <td><span class="ok">✓ Yes (non-FIPS)</span></td>
+          </tr>
+          <tr>
+            <td>Tailscale ↔ wolfCrypt WG</td>
+            <td style="color:var(--ok);">AES-GCM (enterprise)</td>
+            <td style="color:var(--ok);">AES-GCM (enterprise)</td>
+            <td><span class="warn">⚠ Possible (both enterprise)</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Performance analysis -->
+    <h3 style="margin-bottom: 12px; color: var(--text);">Performance: wolfCrypt vs Default WireGuard Crypto</h3>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom: 24px;">
+      <div style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px;">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--text-muted); letter-spacing:0.1em; margin-bottom:10px;">THROUGHPUT (relative)</div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px; color:var(--text-dim);">
+              <span>ChaCha20 (software)</span><span style="font-family:var(--mono); color:var(--wg)">~6 Gbps</span>
+            </div>
+            <div style="height:6px; background:var(--bg3); border-radius:3px;"><div style="width:60%; height:100%; background:var(--wg); border-radius:3px;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px; color:var(--text-dim);">
+              <span>AES-GCM (software)</span><span style="font-family:var(--mono); color:var(--warn)">~4 Gbps</span>
+            </div>
+            <div style="height:6px; background:var(--bg3); border-radius:3px;"><div style="width:40%; height:100%; background:var(--warn); border-radius:3px;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px; color:var(--text-dim);">
+              <span>AES-GCM + AES-NI</span><span style="font-family:var(--mono); color:var(--ok)">~10+ Gbps</span>
+            </div>
+            <div style="height:6px; background:var(--bg3); border-radius:3px;"><div style="width:100%; height:100%; background:var(--ok); border-radius:3px;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px; color:var(--text-dim);">
+              <span>AES-GCM + ARM CE</span><span style="font-family:var(--mono); color:var(--ok)">~8 Gbps</span>
+            </div>
+            <div style="height:6px; background:var(--bg3); border-radius:3px;"><div style="width:80%; height:100%; background:var(--ok); border-radius:3px;"></div></div>
+          </div>
+        </div>
+        <div style="margin-top:10px; font-size:11px; color:var(--text-muted);">* Approximate benchmarks. Hardware AES thường vượt ChaCha20 software.</div>
+      </div>
+      <div style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px;">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--text-muted); letter-spacing:0.1em; margin-bottom:10px;">USE CASE FIT</div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="padding:8px 10px; background:var(--bg3); border-radius:4px; border:1px solid var(--border);">
+            <div style="font-family:var(--mono); font-size:11px; color:var(--ok); margin-bottom:3px;">✓ x86 Server (AES-NI)</div>
+            <div style="font-size:12px; color:var(--text-dim);">AES-NI accelerates wolfCrypt — vượt trội ChaCha20</div>
+          </div>
+          <div style="padding:8px 10px; background:var(--bg3); border-radius:4px; border:1px solid var(--border);">
+            <div style="font-family:var(--mono); font-size:11px; color:var(--ok); margin-bottom:3px;">✓ ARM Cortex-A (Crypto Ext.)</div>
+            <div style="font-size:12px; color:var(--text-dim);">AWS Graviton, Apple M-series — hardware CE support</div>
+          </div>
+          <div style="padding:8px 10px; background:var(--bg3); border-radius:4px; border:1px solid var(--border);">
+            <div style="font-family:var(--mono); font-size:11px; color:var(--ok); margin-bottom:3px;">✓ IoT / Embedded</div>
+            <div style="font-size:12px; color:var(--text-dim);">wolfCrypt small footprint — phù hợp constrained devices</div>
+          </div>
+          <div style="padding:8px 10px; background:var(--bg3); border-radius:4px; border:1px solid var(--border);">
+            <div style="font-family:var(--mono); font-size:11px; color:var(--warn); margin-bottom:3px;">⚠ No-AES-NI platforms</div>
+            <div style="font-size:12px; color:var(--text-dim);">Software AES slower than ChaCha20 — tradeoff đáng cân nhắc</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- wolfCrypt vs alternatives comparison -->
+    <h3 style="margin-bottom: 12px; color: var(--text);">wolfCrypt vs Other FIPS Approaches — So sánh đầy đủ</h3>
+    <div class="tbl-wrap" style="margin-bottom: 20px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Approach</th>
+            <th>FIPS Module</th>
+            <th>WireGuard Native</th>
+            <th>Performance</th>
+            <th>Footprint</th>
+            <th>Maturity</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="color:var(--wg); font-family:var(--mono); font-size:12px;">wolfCrypt + WireGuard</td>
+            <td><span class="ok">✓ FIPS 140-3</span></td>
+            <td><span class="ok">✓ Protocol unchanged</span></td>
+            <td>High (HW accel)</td>
+            <td style="color:var(--ok);">Very small (~500KB)</td>
+            <td><span class="warn">⚠ New (Oct 2024)</span></td>
+          </tr>
+          <tr>
+            <td style="color:var(--ts); font-family:var(--mono); font-size:12px;">Tailscale + BoringCrypto</td>
+            <td><span class="warn">⚠ FIPS 140-2/3</span></td>
+            <td><span class="bad">✗ Data plane not native</span></td>
+            <td>Medium-High</td>
+            <td style="color:var(--text-dim);">Medium (Go runtime)</td>
+            <td><span class="ok">✓ Established</span></td>
+          </tr>
+          <tr>
+            <td style="color:var(--tp); font-family:var(--mono); font-size:12px;">Teleport + OpenSSL FIPS</td>
+            <td><span class="ok">✓ FIPS 140-3</span></td>
+            <td>N/A (không phải VPN)</td>
+            <td>Medium (proxy overhead)</td>
+            <td style="color:var(--text-dim);">Medium-Large</td>
+            <td><span class="ok">✓ Production-proven</span></td>
+          </tr>
+          <tr>
+            <td style="color:var(--accent); font-family:var(--mono); font-size:12px;">IPsec + OpenSSL FIPS</td>
+            <td><span class="ok">✓ FIPS 140-2/3</span></td>
+            <td>N/A (khác protocol)</td>
+            <td>Medium (complex overhead)</td>
+            <td style="color:var(--text-dim);">Large</td>
+            <td><span class="ok">✓ Decades proven</span></td>
+          </tr>
+          <tr>
+            <td style="color:var(--text-muted); font-family:var(--mono); font-size:12px;">WireGuard Default</td>
+            <td><span class="bad">✗ Non-FIPS</span></td>
+            <td><span class="ok">✓ Native</span></td>
+            <td>Very High</td>
+            <td style="color:var(--ok);">Minimal</td>
+            <td><span class="ok">✓ Mature</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- wolfCrypt license note -->
+    <h3 style="margin-bottom:12px; color:var(--text);">wolfCrypt License & Commercial Model</h3>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px;">
+      <div style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px;">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--ok); letter-spacing:0.08em; margin-bottom:8px;">GPLv2 — Open Source</div>
+        <ul style="list-style:none; font-size:12px; color:var(--text-dim);">
+          <li style="padding:3px 0; border-bottom:1px solid var(--border); display:flex; gap:6px;"><span style="color:var(--ok)">✓</span> Source trên GitHub (wolfSSL/wolfssl)</li>
+          <li style="padding:3px 0; border-bottom:1px solid var(--border); display:flex; gap:6px;"><span style="color:var(--ok)">✓</span> Free cho open-source projects</li>
+          <li style="padding:3px 0; border-bottom:1px solid var(--border); display:flex; gap:6px;"><span style="color:var(--bad)">✗</span> GPL copyleft — bắt buộc open source nếu distribute</li>
+          <li style="padding:3px 0; display:flex; gap:6px;"><span style="color:var(--bad)">✗</span> FIPS module cần commercial license riêng</li>
+        </ul>
+      </div>
+      <div style="background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px;">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--warn); letter-spacing:0.08em; margin-bottom:8px;">Commercial License — wolfSSL Inc.</div>
+        <ul style="list-style:none; font-size:12px; color:var(--text-dim);">
+          <li style="padding:3px 0; border-bottom:1px solid var(--border); display:flex; gap:6px;"><span style="color:var(--ok)">✓</span> Cho phép dùng trong proprietary/commercial products</li>
+          <li style="padding:3px 0; border-bottom:1px solid var(--border); display:flex; gap:6px;"><span style="color:var(--ok)">✓</span> FIPS 140-3 validated module (Certificate #3389)</li>
+          <li style="padding:3px 0; border-bottom:1px solid var(--border); display:flex; gap:6px;"><span style="color:var(--ok)">✓</span> Commercial support SLA</li>
+          <li style="padding:3px 0; display:flex; gap:6px;"><span style="color:var(--warn)">⚠</span> Custom pricing — liên hệ wolfSSL Inc.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SRE implications -->
+    <div class="insight">
+      <strong>SRE Implication:</strong> wolfCrypt mở ra khả năng dùng WireGuard trong regulated environments (Gov, Healthcare, Finance) lần đầu tiên. Tuy nhiên, cần đánh giá kỹ: (1) <strong>endpoint homogeneity</strong> — toàn bộ mesh phải upgrade cùng lúc, (2) <strong>maturity risk</strong> — integration mới Oct 2024, chưa có production track record dài, (3) <strong>license cost</strong> — commercial wolfCrypt FIPS license + WireGuard deployment overhead so với Teleport Enterprise đã proven. Cho IoT/embedded FIPS use cases, wolfCrypt + WireGuard có thể là option tốt nhất hiện có.
+    </div>
+  </section>
+
+  <!-- 5. LICENSE — DEEP DIVE -->
+  <section>
+    <div class="section-label">05 / Licensing — Deep Dive</div>
+    <h2><span class="num">§5</span> License Model & Commercial Terms</h2>
+
+    <div class="lic-grid">
+      <!-- WireGuard -->
+      <div class="lic-card wg">
+        <div class="lic-name">WireGuard</div>
+        <div class="lic-type">GPLv2 · MIT · BSD (multi-license)</div>
+
+        <div class="lic-row"><span class="icon">📄</span><span><strong>Kernel module:</strong> GPLv2 — bắt buộc source disclosure khi distribute kernel binary</span></div>
+        <div class="lic-row"><span class="icon">📦</span><span><strong>wireguard-go:</strong> MIT — tự do dùng trong proprietary software</span></div>
+        <div class="lic-row"><span class="icon">🔧</span><span><strong>wireguard-tools:</strong> GPLv2 — tools như <code>wg</code>, <code>wg-quick</code></span></div>
+        <div class="lic-row"><span class="icon">🌐</span><span><strong>embeddable library:</strong> MIT/BSD — dùng cho apps như Tailscale, AWS VPN</span></div>
+
+        <div class="lic-tiers">
+          <div class="tier free">
+            <div class="tier-name">FREE / OPEN SOURCE</div>
+            <ul class="tier-features">
+              <li>Unlimited deployments</li>
+              <li>Không có license fee</li>
+              <li>Không có vendor lock-in</li>
+              <li>Community support only</li>
+            </ul>
+          </div>
+        </div>
+        <div class="footnote">⚠ GPL copyleft: nếu distribute kernel module đã sửa, phải open source phần sửa.</div>
+      </div>
+
+      <!-- Tailscale -->
+      <div class="lic-card ts">
+        <div class="lic-name">Tailscale</div>
+        <div class="lic-type">BSD-3 (client) · Proprietary (control plane)</div>
+
+        <div class="lic-row"><span class="icon">📄</span><span><strong>tailscale/tailscale (client):</strong> BSD-3-Clause — source available on GitHub</span></div>
+        <div class="lic-row"><span class="icon">🔒</span><span><strong>Control plane:</strong> Proprietary SaaS — coordination server không open source</span></div>
+        <div class="lic-row"><span class="icon">🏠</span><span><strong>Headscale:</strong> Reverse-engineered open-source control plane (community, unsupported)</span></div>
+        <div class="lic-row"><span class="icon">💼</span><span><strong>Enterprise control plane:</strong> Self-host option chỉ có ở Enterprise tier</span></div>
+
+        <div class="lic-tiers">
+          <div class="tier free">
+            <div class="tier-name">FREE — Personal / Starter</div>
+            <ul class="tier-features">
+              <li>1 user, 3 users, tùy plan</li>
+              <li>Giới hạn 3 subnet routers</li>
+              <li>Không có FIPS mode</li>
+              <li>Không có audit log</li>
+              <li>100 devices (plan phụ thuộc)</li>
+            </ul>
+          </div>
+          <div class="tier paid">
+            <div class="tier-name">PERSONAL / TEAMS — $6–$18/user/mo</div>
+            <ul class="tier-features">
+              <li>ACL policies</li>
+              <li>MagicDNS</li>
+              <li>HTTPS certs (100 Certificates)</li>
+              <li>SSO integration</li>
+              <li>Không có FIPS</li>
+            </ul>
+          </div>
+          <div class="tier enterprise">
+            <div class="tier-name">ENTERPRISE — Custom pricing</div>
+            <ul class="tier-features">
+              <li>FIPS mode (BoringCrypto)</li>
+              <li>Self-hosted control plane</li>
+              <li>Dedicated support SLA</li>
+              <li>Custom contract / DPA</li>
+              <li>Audit log extended</li>
+            </ul>
+          </div>
+        </div>
+        <div class="footnote">⚠ Control plane dependency: nếu Tailscale SaaS down, mesh không register device mới (existing tunnels vẫn hoạt động).</div>
+      </div>
+
+      <!-- Teleport -->
+      <div class="lic-card tp">
+        <div class="lic-name">Teleport</div>
+        <div class="lic-type">Apache 2.0 (OSS) · Commercial (Enterprise)</div>
+
+        <div class="lic-row"><span class="icon">📄</span><span><strong>teleport/teleport (core):</strong> Apache 2.0 — full source, self-hostable</span></div>
+        <div class="lic-row"><span class="icon">✅</span><span><strong>Không có CLA lock-in:</strong> Apache 2.0 permissive, dùng trong commercial products được</span></div>
+        <div class="lic-row"><span class="icon">💰</span><span><strong>Enterprise features:</strong> Commercial license riêng — HSM, FedRAMP Pack, Advanced RBAC</span></div>
+        <div class="lic-row"><span class="icon">☁️</span><span><strong>Teleport Cloud:</strong> Managed hosting với SLA — charged per monthly active user</span></div>
+
+        <div class="lic-tiers">
+          <div class="tier free">
+            <div class="tier-name">COMMUNITY — Free (Apache 2.0)</div>
+            <ul class="tier-features">
+              <li>Full core features</li>
+              <li>SSH, K8s, DB, Web access</li>
+              <li>RBAC cơ bản</li>
+              <li>Audit logging</li>
+              <li>Self-host hoàn toàn</li>
+            </ul>
+          </div>
+          <div class="tier paid">
+            <div class="tier-name">PRO / TEAM — ~$10–$15/user/mo</div>
+            <ul class="tier-features">
+              <li>SSO / SAML / OIDC</li>
+              <li>Advanced RBAC</li>
+              <li>Access requests &amp; approvals</li>
+              <li>Device trust</li>
+              <li>Slack / PagerDuty integration</li>
+            </ul>
+          </div>
+          <div class="tier enterprise">
+            <div class="tier-name">ENTERPRISE — Custom</div>
+            <ul class="tier-features">
+              <li>FIPS 140-3 build</li>
+              <li>FedRAMP Pack</li>
+              <li>HSM support (PKCS#11)</li>
+              <li>Custom SLA / BAA / DPA</li>
+              <li>Dedicated account manager</li>
+            </ul>
+          </div>
+        </div>
+        <div class="footnote">✓ Apache 2.0 source: toàn bộ community features có thể audit, fork, self-host không cần license.</div>
+      </div>
+    </div>
+
+    <!-- License deep comparison table -->
+    <div class="lic-compare" style="margin-top: 32px;">
+      <h3 style="margin-bottom: 14px; color: var(--text);">License Comparison Matrix</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>License Criteria</th>
+              <th>WireGuard</th>
+              <th>Tailscale</th>
+              <th>Teleport</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Source Code Open</td>
+              <td><span class="ok">✓ Fully open</span></td>
+              <td><span class="warn">⚠ Client only</span></td>
+              <td><span class="ok">✓ Core open</span></td>
+            </tr>
+            <tr>
+              <td>License Type</td>
+              <td>GPLv2 / MIT (dual)</td>
+              <td>BSD-3 + Proprietary</td>
+              <td>Apache 2.0 + Commercial</td>
+            </tr>
+            <tr>
+              <td>Copyleft Risk</td>
+              <td><span class="warn">⚠ GPL kernel module</span></td>
+              <td><span class="ok">✓ Thấp (BSD client)</span></td>
+              <td><span class="ok">✓ Thấp (Apache 2.0)</span></td>
+            </tr>
+            <tr>
+              <td>Commercial Use</td>
+              <td><span class="ok">✓ Free (MIT parts)</span></td>
+              <td><span class="warn">⚠ Tiered pricing</span></td>
+              <td><span class="warn">⚠ Core free, Enterprise paid</span></td>
+            </tr>
+            <tr>
+              <td>Self-Host (Full Control)</td>
+              <td><span class="ok">✓ Complete</span></td>
+              <td><span class="bad">✗ Control plane SaaS</span></td>
+              <td><span class="ok">✓ Complete</span></td>
+            </tr>
+            <tr>
+              <td>Air-gap Deployable</td>
+              <td><span class="ok">✓ Yes</span></td>
+              <td><span class="bad">✗ Cần control plane</span></td>
+              <td><span class="ok">✓ Yes</span></td>
+            </tr>
+            <tr>
+              <td>Vendor Lock-in Risk</td>
+              <td><span class="ok">✓ None</span></td>
+              <td><span class="bad">✗ Control plane dependency</span></td>
+              <td><span class="warn">⚠ Thấp (Apache core)</span></td>
+            </tr>
+            <tr>
+              <td>Patent Protection</td>
+              <td>Không (GPLv2)</td>
+              <td>Hạn chế</td>
+              <td><span class="ok">✓ Apache 2.0 grants</span></td>
+            </tr>
+            <tr>
+              <td>OSI Approved</td>
+              <td><span class="ok">✓ Yes</span></td>
+              <td><span class="ok">✓ Client (BSD-3)</span></td>
+              <td><span class="ok">✓ Yes (Apache 2.0)</span></td>
+            </tr>
+            <tr>
+              <td>FIPS build license</td>
+              <td><span class="bad">✗ N/A</span></td>
+              <td><span class="warn">⚠ Enterprise required</span></td>
+              <td><span class="warn">⚠ Enterprise required</span></td>
+            </tr>
+            <tr>
+              <td>Free tier feasibility (prod)</td>
+              <td><span class="ok">✓ Unlimited</span></td>
+              <td><span class="warn">⚠ Limited devices/users</span></td>
+              <td><span class="ok">✓ Community = production-ready</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="insight" style="margin-top: 16px;">
+      <strong>SRE Perspective:</strong> Với regulated environments (FedRAMP, SOC2 Type II, HIPAA), Teleport Apache 2.0 + Enterprise FIPS build là lựa chọn defensible nhất vì có đầy đủ audit trail, source code auditable, và không phụ thuộc SaaS control plane. Tailscale Enterprise viable nhưng cần due diligence về data residency của control plane.
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- 6. Use Case Matrix -->
+  <section>
+    <div class="section-label">06 / Decision Matrix</div>
+    <h2><span class="num">§6</span> Use Case Recommendations</h2>
+    <div class="matrix">
+      <div class="uc-card">
+        <h4>// INFRA SIZE &amp; COMPLEXITY</h4>
+        <div class="rec"><span class="tool-tag wg">WireGuard</span> Small infra, performance critical, full control</div>
+        <div class="rec"><span class="tool-tag ts">Tailscale</span> Distributed team, multi-cloud, fast onboarding</div>
+        <div class="rec"><span class="tool-tag tp">Teleport</span> Large org, nhiều resource types, audit bắt buộc</div>
+      </div>
+      <div class="uc-card">
+        <h4>// COMPLIANCE REQUIREMENT</h4>
+        <div class="rec"><span class="tool-tag wg">WireGuard</span> No compliance req, internal only</div>
+        <div class="rec"><span class="tool-tag ts">Tailscale</span> SOC2 cơ bản, ISO 27001 (với audit log)</div>
+        <div class="rec"><span class="tool-tag tp">Teleport</span> FedRAMP, HIPAA, PCI-DSS, SOC2 Type II, DoD</div>
+      </div>
+      <div class="uc-card">
+        <h4>// TEAM / USER IDENTITY</h4>
+        <div class="rec"><span class="tool-tag wg">WireGuard</span> No user concept — key management only</div>
+        <div class="rec"><span class="tool-tag ts">Tailscale</span> SSO (Google, GitHub, SAML) + device trust</div>
+        <div class="rec"><span class="tool-tag tp">Teleport</span> Full RBAC, short-lived certs, MFA, device trust</div>
+      </div>
+      <div class="uc-card">
+        <h4>// AIR-GAP / OFFLINE</h4>
+        <div class="rec"><span class="tool-tag wg">WireGuard</span> Perfect — no external dependency</div>
+        <div class="rec"><span class="tool-tag ts">Tailscale</span> Risky — cần control plane (DERP fallback)</div>
+        <div class="rec"><span class="tool-tag tp">Teleport</span> Viable — self-host hoàn toàn được</div>
+      </div>
+      <div class="uc-card">
+        <h4>// KUBERNETES ACCESS</h4>
+        <div class="rec"><span class="tool-tag wg">WireGuard</span> Network access only — không K8s-native</div>
+        <div class="rec"><span class="tool-tag ts">Tailscale</span> Tailscale Operator (beta) — basic K8s proxy</div>
+        <div class="rec"><span class="tool-tag tp">Teleport</span> Native K8s — RBAC, audit, kubectl integration</div>
+      </div>
+      <div class="uc-card">
+        <h4>// DATABASE ACCESS</h4>
+        <div class="rec"><span class="tool-tag wg">WireGuard</span> Port exposure — no DB-level control</div>
+        <div class="rec"><span class="tool-tag ts">Tailscale</span> Network-level only</div>
+        <div class="rec"><span class="tool-tag tp">Teleport</span> DB proxy — Postgres, MySQL, MongoDB, Redis</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Combination Patterns -->
+  <section>
+    <div class="section-label">07 / Production Patterns</div>
+    <h2><span class="num">§7</span> Combination Patterns thực tế</h2>
+    <div class="pattern-grid">
+      <div class="pattern">
+        <h4>PATTERN A — Startup / SMB (Fast + Secure)</h4>
+        <div class="flow">
+          <span class="flow-box ts">Tailscale</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-box tp">Teleport</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-box neutral">Resources</span>
+        </div>
+        <div class="flow-role">Tailscale = connectivity layer · Teleport = access control + audit</div>
+      </div>
+      <div class="pattern">
+        <h4>PATTERN B — Enterprise / Regulated</h4>
+        <div class="flow">
+          <span class="flow-box wg">WireGuard</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-box tp">Teleport</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-box neutral">Resources</span>
+        </div>
+        <div class="flow-role">WireGuard = site-to-site infra · Teleport = zero trust access layer</div>
+      </div>
+      <div class="pattern">
+        <h4>PATTERN C — Multi-cloud Mesh</h4>
+        <div class="flow">
+          <span class="flow-box ts">Tailscale</span>
+          <span class="flow-arrow">+</span>
+          <span class="flow-box tp">Teleport</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-box neutral">AWS+GCP+On-prem</span>
+        </div>
+        <div class="flow-role">Tailscale xử lý connectivity · Teleport xử lý identity-aware access</div>
+      </div>
+      <div class="pattern">
+        <h4>PATTERN D — FedRAMP / DoD</h4>
+        <div class="flow">
+          <span class="flow-box neutral">IPsec/TLS</span>
+          <span class="flow-arrow">+</span>
+          <span class="flow-box tp">Teleport FIPS</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-box neutral">Gov Resources</span>
+        </div>
+        <div class="flow-role">WireGuard excluded · Teleport Enterprise FIPS build + HSM + short-lived certs</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Verdict -->
+  <section>
+    <div class="section-label">08 / Verdict</div>
+    <h2><span class="num">§8</span> Summary Verdict</h2>
+    <div class="verdict">
+      <div class="verdict-row head">
+        <div class="v-cell head">Tool</div>
+        <div class="v-cell head">Strengths</div>
+        <div class="v-cell head">Best For</div>
+      </div>
+      <div class="verdict-row">
+        <div class="v-cell" style="color: var(--wg); font-weight: 600;">WireGuard</div>
+        <div class="v-cell">Speed, simplicity, auditable codebase, zero cost, no vendor dependency</div>
+        <div class="v-cell">Infra backbone, self-managed tunnels, embedded use, performance-critical paths</div>
+      </div>
+      <div class="verdict-row">
+        <div class="v-cell" style="color: var(--ts); font-weight: 600;">Tailscale</div>
+        <div class="v-cell">Zero-config, cross-NAT, SSO identity, fast team onboarding</div>
+        <div class="v-cell">Distributed teams, dev environments, multi-cloud connectivity without ops overhead</div>
+      </div>
+      <div class="verdict-row">
+        <div class="v-cell" style="color: var(--tp); font-weight: 600;">Teleport</div>
+        <div class="v-cell">True zero trust, full audit, FIPS-capable, no network exposure</div>
+        <div class="v-cell">Compliance-driven orgs, privileged access, K8s/DB access control, FedRAMP</div>
+      </div>
+    </div>
+
+    <div class="insight" style="margin-top: 20px;">
+      <strong>Final Take:</strong> Không có "best tool" — chỉ có best fit cho threat model và compliance requirements của bạn. Production-grade setup thường dùng ít nhất 2 trong 3. WireGuard như là primitive, Tailscale như là UX layer, Teleport như là control và audit layer.
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- §9 FIPS Crypto Library Comparison -->
+  <section>
+    <div class="section-label">09 / FIPS Crypto Library Selection</div>
+    <h2><span class="num">§9</span> FIPS 140-3 Crypto Library — Chọn gì cho Commercial Product?</h2>
+
+    <!-- Alert -->
+    <div style="background: rgba(250,204,21,0.06); border: 1px solid rgba(250,204,21,0.3); border-left: 3px solid var(--warn); border-radius: 6px; padding: 14px 18px; margin-bottom: 28px; font-size: 13px; color: var(--text-dim);">
+      <strong style="color: var(--warn);">⚠ Core Question (Commercial Product Context):</strong> Khi build sản phẩm VPN/access thương mại và embed FIPS crypto library — license obligation là gì? —
+      <strong style="color: var(--text);">wolfCrypt</strong> = <strong style="color: var(--bad);">bắt buộc mua commercial license</strong> nếu distribute proprietary binary.
+      <strong style="color: var(--text);">OpenSSL 3</strong> + <strong style="color: var(--text);">AWS-LC</strong> = <strong style="color: var(--ok);">free (Apache 2.0)</strong>, không cần trả tiền library.
+    </div>
+
+    <!-- Library overview cards -->
+    <h3 style="margin-bottom: 14px; color: var(--text);">5 Thư viện FIPS 140-3 chính</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 28px;">
+
+      <div style="background: var(--panel); border: 1px solid var(--border); border-top: 2px solid #f59e0b; border-radius: 8px; padding: 16px;">
+        <div style="font-family: var(--mono); font-size: 14px; font-weight: 700; color: #f59e0b; margin-bottom: 2px;">wolfCrypt</div>
+        <div style="font-size: 10px; color: var(--text-muted); font-family: var(--mono); margin-bottom: 12px;">wolfSSL Inc. — Embedded</div>
+        <div style="font-size: 11px; color: var(--text-dim); display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--border); padding-top: 10px;">
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">License  </span> GPLv2 / Commercial</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">FIPS     </span> #4718, #5041 → Jul 2030</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Commercial</span> <span style="color: var(--bad); font-weight: 600;">✗ BẮT BUỘC mua</span></div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Footprint </span> ~500KB — smallest</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">WireGuard </span> wolfGuard (native!)</div>
+        </div>
+      </div>
+
+      <div style="background: var(--panel); border: 1px solid var(--border); border-top: 2px solid #60a5fa; border-radius: 8px; padding: 16px;">
+        <div style="font-family: var(--mono); font-size: 14px; font-weight: 700; color: #60a5fa; margin-bottom: 2px;">OpenSSL 3.x</div>
+        <div style="font-size: 10px; color: var(--text-muted); font-family: var(--mono); margin-bottom: 12px;">OpenSSL Foundation — Standard</div>
+        <div style="font-size: 11px; color: var(--text-dim); display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--border); padding-top: 10px;">
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">License  </span> Apache 2.0</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">FIPS     </span> #4985 → Mar 2030</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Commercial</span> <span style="color: var(--ok); font-weight: 600;">✓ Free</span></div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Footprint </span> Large (~5–10MB)</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">WireGuard </span> Indirect (via provider)</div>
+        </div>
+      </div>
+
+      <div style="background: var(--panel); border: 1px solid var(--border); border-top: 2px solid var(--ok); border-radius: 8px; padding: 16px;">
+        <div style="font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--ok); margin-bottom: 2px;">AWS-LC</div>
+        <div style="font-size: 10px; color: var(--text-muted); font-family: var(--mono); margin-bottom: 12px;">Amazon — BoringSSL fork</div>
+        <div style="font-size: 11px; color: var(--text-dim); display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--border); padding-top: 10px;">
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">License  </span> Apache 2.0 + ISC</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">FIPS     </span> #4631, #4816 (Oct 2024)</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Commercial</span> <span style="color: var(--ok); font-weight: 600;">✓ Free</span></div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Footprint </span> Medium</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">WireGuard </span> Không native</div>
+        </div>
+      </div>
+
+      <div style="background: var(--panel); border: 1px solid var(--border); border-top: 2px solid #f472b6; border-radius: 8px; padding: 16px;">
+        <div style="font-family: var(--mono); font-size: 14px; font-weight: 700; color: #f472b6; margin-bottom: 2px;">BoringSSL</div>
+        <div style="font-size: 10px; color: var(--text-muted); font-family: var(--mono); margin-bottom: 12px;">Google — Internal first</div>
+        <div style="font-size: 11px; color: var(--text-dim); display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--border); padding-top: 10px;">
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">License  </span> OpenSSL-like permissive</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">FIPS     </span> #4735 (Google OE only)</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Commercial</span> <span style="color: var(--warn); font-weight: 600;">⚠ Free, no stable API</span></div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Footprint </span> Medium</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">WireGuard </span> Tailscale custom (BoringCrypto)</div>
+        </div>
+      </div>
+
+      <div style="background: var(--panel); border: 1px solid var(--border); border-top: 2px solid var(--accent); border-radius: 8px; padding: 16px;">
+        <div style="font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 2px;">mbedTLS</div>
+        <div style="font-size: 10px; color: var(--text-muted); font-family: var(--mono); margin-bottom: 12px;">Arm / TrustFence — IoT</div>
+        <div style="font-size: 11px; color: var(--text-dim); display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--border); padding-top: 10px;">
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">License  </span> Apache 2.0</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">FIPS     </span> <span style="color: var(--warn);">⚠ Compliant only — NOT validated</span></div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Commercial</span> <span style="color: var(--ok); font-weight: 600;">✓ Free</span></div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">Footprint </span> Very small (~60KB)</div>
+          <div><span style="color: var(--text-muted); font-family: var(--mono); font-size: 10px;">WireGuard </span> Không</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Full comparison table -->
+    <h3 style="margin-bottom: 14px; color: var(--text);">Bảng so sánh đầy đủ — Commercial Product Context</h3>
+    <div class="tbl-wrap" style="margin-bottom: 24px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Criteria</th>
+            <th style="color: #f59e0b;">wolfCrypt</th>
+            <th style="color: #60a5fa;">OpenSSL 3.x</th>
+            <th style="color: var(--ok);">AWS-LC</th>
+            <th style="color: #f472b6;">BoringSSL</th>
+            <th style="color: var(--accent);">mbedTLS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="6" style="background: var(--bg2); color: var(--text-muted); font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em;">// LICENSE</td></tr>
+          <tr>
+            <td>Library license</td>
+            <td><span class="bad">GPLv2 / Commercial</span></td>
+            <td><span class="ok">Apache 2.0</span></td>
+            <td><span class="ok">Apache 2.0 / ISC</span></td>
+            <td><span class="ok">OpenSSL permissive</span></td>
+            <td><span class="ok">Apache 2.0</span></td>
+          </tr>
+          <tr>
+            <td>Commercial product — phải mua?</td>
+            <td><span class="bad">✗ YES — bắt buộc</span></td>
+            <td><span class="ok">✓ Không cần</span></td>
+            <td><span class="ok">✓ Không cần</span></td>
+            <td><span class="warn">⚠ Free, có caveat</span></td>
+            <td><span class="ok">✓ Không cần</span></td>
+          </tr>
+          <tr>
+            <td>Copyleft / viral risk</td>
+            <td><span class="bad">✗ GPLv2 copyleft</span></td>
+            <td><span class="ok">✓ Không</span></td>
+            <td><span class="ok">✓ Không</span></td>
+            <td><span class="ok">✓ Không</span></td>
+            <td><span class="ok">✓ Không</span></td>
+          </tr>
+          <tr>
+            <td>Patent grant</td>
+            <td><span class="bad">✗ Không (GPLv2)</span></td>
+            <td><span class="ok">✓ Apache 2.0</span></td>
+            <td><span class="ok">✓ Apache 2.0</span></td>
+            <td><span class="warn">⚠ Unclear</span></td>
+            <td><span class="ok">✓ Apache 2.0</span></td>
+          </tr>
+          <tr>
+            <td>Distribute binary (closed source)</td>
+            <td style="color: var(--bad);">Commercial license required</td>
+            <td style="color: var(--ok);">Free — chỉ cần NOTICE</td>
+            <td style="color: var(--ok);">Free — chỉ cần NOTICE</td>
+            <td style="color: var(--ok);">Free (no stable API risk)</td>
+            <td style="color: var(--ok);">Free — chỉ cần NOTICE</td>
+          </tr>
+          <tr>
+            <td>Estimated license cost</td>
+            <td style="color: var(--bad);">Custom / contact wolfSSL</td>
+            <td style="color: var(--ok);">$0</td>
+            <td style="color: var(--ok);">$0</td>
+            <td style="color: var(--ok);">$0</td>
+            <td style="color: var(--ok);">$0</td>
+          </tr>
+
+          <tr><td colspan="6" style="background: var(--bg2); color: var(--text-muted); font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em;">// FIPS 140-3</td></tr>
+          <tr>
+            <td>FIPS 140-3 validated</td>
+            <td><span class="ok">✓ #4718, #5041</span></td>
+            <td><span class="ok">✓ #4985</span></td>
+            <td><span class="ok">✓ #4631, #4816</span></td>
+            <td><span class="ok">✓ #4735 (Google OE)</span></td>
+            <td><span class="bad">✗ Chưa — compliant only</span></td>
+          </tr>
+          <tr>
+            <td>FIPS cert valid until</td>
+            <td>Jul 2030</td>
+            <td>Mar 2030</td>
+            <td>2027+ / v3.0 in-process</td>
+            <td>Google-managed</td>
+            <td>N/A</td>
+          </tr>
+          <tr>
+            <td>Thêm custom OE vào cert</td>
+            <td><span class="warn">⚠ wolfSSL hỗ trợ ~90 ngày (có phí)</span></td>
+            <td><span class="warn">⚠ Phức tạp, qua CMVP lab</span></td>
+            <td><span class="warn">⚠ AWS-managed, khó add OE</span></td>
+            <td><span class="bad">✗ Google-only OE</span></td>
+            <td><span class="bad">✗ N/A</span></td>
+          </tr>
+          <tr>
+            <td>Claim existing cert</td>
+            <td><span class="ok">✓ Yes</span></td>
+            <td><span class="ok">✓ Yes</span></td>
+            <td><span class="ok">✓ Yes</span></td>
+            <td><span class="warn">⚠ Google-validated only</span></td>
+            <td><span class="bad">✗ Không</span></td>
+          </tr>
+          <tr>
+            <td>FIPS build out-of-box</td>
+            <td><span class="ok">✓ wolfCrypt FIPS build</span></td>
+            <td><span class="warn">⚠ compile <code>enable-fips</code></span></td>
+            <td><span class="ok">✓ aws-lc-fips-sys flag</span></td>
+            <td><span class="warn">⚠ BoringCrypto module riêng</span></td>
+            <td><span class="bad">✗ Không</span></td>
+          </tr>
+
+          <tr><td colspan="6" style="background: var(--bg2); color: var(--text-muted); font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em;">// WIREGUARD INTEGRATION</td></tr>
+          <tr>
+            <td>WireGuard native integration</td>
+            <td><span class="ok">✓ wolfGuard (official)</span></td>
+            <td><span class="warn">⚠ Indirect (wolfProvider)</span></td>
+            <td><span class="bad">✗ Không native</span></td>
+            <td><span class="warn">⚠ Tailscale custom only</span></td>
+            <td><span class="bad">✗ Không</span></td>
+          </tr>
+          <tr>
+            <td>FIPS endpoint homogeneity</td>
+            <td>Chỉ FIPS↔FIPS peers</td>
+            <td>Tùy implementation</td>
+            <td>Tùy implementation</td>
+            <td>Tùy implementation</td>
+            <td>N/A</td>
+          </tr>
+
+          <tr><td colspan="6" style="background: var(--bg2); color: var(--text-muted); font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em;">// TECHNICAL PROPERTIES</td></tr>
+          <tr>
+            <td>Footprint</td>
+            <td style="color: var(--ok);">Smallest (~500KB)</td>
+            <td style="color: var(--bad);">Largest (~5–10MB)</td>
+            <td>Medium</td>
+            <td>Medium</td>
+            <td style="color: var(--ok);">Very small (~60KB)</td>
+          </tr>
+          <tr>
+            <td>Hardware accel (AES-NI / ARM CE)</td>
+            <td><span class="ok">✓ Extensive</span></td>
+            <td><span class="ok">✓ Extensive</span></td>
+            <td><span class="ok">✓ Graviton + Intel optimized</span></td>
+            <td><span class="ok">✓ Good</span></td>
+            <td><span class="warn">⚠ Limited</span></td>
+          </tr>
+          <tr>
+            <td>Post-quantum (PQC / ML-KEM)</td>
+            <td><span class="warn">⚠ In progress</span></td>
+            <td><span class="warn">⚠ Roadmap 2025</span></td>
+            <td><span class="ok">✓ ML-KEM trong FIPS 3.0</span></td>
+            <td><span class="ok">✓ Kyber/Dilithium (prod)</span></td>
+            <td><span class="bad">✗ Không</span></td>
+          </tr>
+          <tr>
+            <td>Formal verification</td>
+            <td><span class="bad">✗ Không</span></td>
+            <td><span class="bad">✗ Không</span></td>
+            <td><span class="ok">✓ s2n-bignum (AWS)</span></td>
+            <td><span class="warn">⚠ Partial</span></td>
+            <td><span class="bad">✗ Không</span></td>
+          </tr>
+          <tr>
+            <td>API stability</td>
+            <td>Stable</td>
+            <td>Stable (LTS 3.5 → 2030)</td>
+            <td>Stable (ring-compatible Rust)</td>
+            <td><span class="bad">✗ No stable API — live at HEAD</span></td>
+            <td>Stable</td>
+          </tr>
+          <tr>
+            <td>Language / ecosystem fit</td>
+            <td>C (embedded-first)</td>
+            <td>C; Go, Rust, Python bindings</td>
+            <td>C + Rust (aws-lc-rs); Java (ACCP)</td>
+            <td>C; Go via x/crypto</td>
+            <td>C; Python, Java bindings</td>
+          </tr>
+          <tr>
+            <td>IoT / Embedded fit</td>
+            <td><span class="ok">✓ Best fit</span></td>
+            <td><span class="bad">✗ Quá nặng</span></td>
+            <td><span class="warn">⚠ Server-focused</span></td>
+            <td><span class="warn">⚠ Server-focused</span></td>
+            <td><span class="ok">✓ Very good</span></td>
+          </tr>
+
+          <tr><td colspan="6" style="background: var(--bg2); color: var(--text-muted); font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em;">// ECOSYSTEM & RISK</td></tr>
+          <tr>
+            <td>Vendor dependency risk</td>
+            <td><span class="bad">High — single vendor wolfSSL Inc.</span></td>
+            <td><span class="ok">Low — foundation + community</span></td>
+            <td><span class="warn">Medium — AWS-backed, Apache 2.0</span></td>
+            <td><span class="warn">Medium — Google internal priority</span></td>
+            <td><span class="ok">Low — Arm + community</span></td>
+          </tr>
+          <tr>
+            <td>FIPS consulting support</td>
+            <td><span class="ok">✓ wolfSSL Inc. — 90-day OE add</span></td>
+            <td><span class="warn">⚠ Third-party lab required</span></td>
+            <td><span class="warn">⚠ AWS-internal process</span></td>
+            <td><span class="bad">✗ Không</span></td>
+            <td><span class="bad">✗ Không</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- wolfCrypt license analysis -->
+    <h3 style="margin-bottom: 14px; color: var(--text);">wolfCrypt — Khi nào cần mua commercial license?</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px;">
+      <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="font-family: var(--mono); font-size: 10px; color: var(--ok); letter-spacing: 0.1em; margin-bottom: 10px;">GPLv2 — Khi nào FREE được</div>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-dim);">
+          <div style="display: flex; gap: 6px;"><span style="color: var(--ok);">✓</span> Open source project (GPL-compatible)</div>
+          <div style="display: flex; gap: 6px;"><span style="color: var(--ok);">✓</span> Internal use, không distribute ra ngoài</div>
+          <div style="display: flex; gap: 6px;"><span style="color: var(--ok);">✓</span> Research / evaluation / POC</div>
+          <div style="display: flex; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border);"><span style="color: var(--bad);">✗</span> Distribute binary → phải open source toàn bộ product</div>
+          <div style="display: flex; gap: 6px;"><span style="color: var(--bad);">✗</span> SaaS có client agent/binary → vẫn cần commercial</div>
+        </div>
+      </div>
+      <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="font-family: var(--mono); font-size: 10px; color: var(--warn); letter-spacing: 0.1em; margin-bottom: 10px;">Commercial License — Khi nào bắt buộc</div>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-dim);">
+          <div style="display: flex; gap: 6px;"><span style="color: var(--bad);">✗</span> Bất kỳ proprietary software nào embed wolfCrypt</div>
+          <div style="display: flex; gap: 6px;"><span style="color: var(--bad);">✗</span> Distribute client/agent binary (dù SaaS model)</div>
+          <div style="display: flex; gap: 6px;"><span style="color: var(--bad);">✗</span> OEM / appliance tích hợp wolfCrypt</div>
+          <div style="display: flex; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border);"><span style="color: var(--warn);">→</span> Pricing per product/SKU — contact <code style="font-family: var(--mono); font-size: 11px; background: var(--bg2); padding: 1px 4px; border-radius: 2px; color: var(--accent);">licensing@wolfssl.com</code></div>
+          <div style="display: flex; gap: 6px;"><span style="color: var(--warn);">→</span> Sau khi mua = royalty-free unlimited distribution</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recommendation map -->
+    <h3 style="margin-bottom: 14px; color: var(--text);">Recommendation — Chọn theo Scenario</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+      <div style="padding: 12px 16px; background: var(--bg2); border-radius: 6px; border-left: 2px solid var(--ok);">
+        <strong style="color: var(--text); display: block; margin-bottom: 6px; font-size: 12px;">Server VPN product (Go / C)</strong>
+        <span style="font-size: 12px; color: var(--text-dim);"><span style="font-family: var(--mono); font-size: 10px; padding: 1px 7px; border: 1px solid rgba(96,165,250,0.4); border-radius: 3px; color: #60a5fa; background: rgba(96,165,250,0.07); margin-right: 5px;">OpenSSL 3</span> Free, FIPS #4985, Apache 2.0 — battle-tested, max ecosystem</span>
+      </div>
+      <div style="padding: 12px 16px; background: var(--bg2); border-radius: 6px; border-left: 2px solid var(--ok);">
+        <strong style="color: var(--text); display: block; margin-bottom: 6px; font-size: 12px;">Rust stack + Post-quantum ready</strong>
+        <span style="font-size: 12px; color: var(--text-dim);"><span style="font-family: var(--mono); font-size: 10px; padding: 1px 7px; border: 1px solid rgba(52,211,153,0.4); border-radius: 3px; color: var(--ok); background: rgba(52,211,153,0.07); margin-right: 5px;">AWS-LC</span> Free, FIPS, ML-KEM, formal verification, ring-compatible API</span>
+      </div>
+      <div style="padding: 12px 16px; background: var(--bg2); border-radius: 6px; border-left: 2px solid var(--warn);">
+        <strong style="color: var(--text); display: block; margin-bottom: 6px; font-size: 12px;">Native WireGuard FIPS swap</strong>
+        <span style="font-size: 12px; color: var(--text-dim);"><span style="font-family: var(--mono); font-size: 10px; padding: 1px 7px; border: 1px solid rgba(245,158,11,0.4); border-radius: 3px; color: #f59e0b; background: rgba(245,158,11,0.07); margin-right: 5px;">wolfCrypt</span> Unique capability (wolfGuard) — cần mua commercial license</span>
+      </div>
+      <div style="padding: 12px 16px; background: var(--bg2); border-radius: 6px; border-left: 2px solid var(--text-muted);">
+        <strong style="color: var(--text); display: block; margin-bottom: 6px; font-size: 12px;">IoT / Embedded (FIPS không bắt buộc)</strong>
+        <span style="font-size: 12px; color: var(--text-dim);"><span style="font-family: var(--mono); font-size: 10px; padding: 1px 7px; border: 1px solid rgba(167,139,250,0.4); border-radius: 3px; color: var(--accent); background: rgba(167,139,250,0.07); margin-right: 5px;">mbedTLS</span> Free Apache 2.0, tiny ~60KB — FIPS compliant (không validated)</span>
+      </div>
+    </div>
+
+    <div class="insight">
+      <strong>SRE / Build Decision:</strong> Nếu cần WireGuard + FIPS 140-3 native → wolfCrypt là lựa chọn duy nhất có wolfGuard integration, nhưng <strong style="color: var(--bad);">bắt buộc mua commercial license</strong> cho proprietary product. Nếu có thể decouple WireGuard khỏi crypto layer (userspace WG hoặc architecture khác) → <strong style="color: var(--ok);">OpenSSL 3 hoặc AWS-LC hoàn toàn free</strong>. Lưu ý thêm: FIPS <em>certificate claim</em> (nói "dùng FIPS validated module") khác với FIPS <em>custom OE validation</em> — cái trước free với mọi library, cái sau cần process riêng và wolfSSL hỗ trợ nhanh nhất (~90 ngày).
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <div style="margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+    <span style="font-family: var(--mono); font-size: 10px; color: var(--text-muted);">SRE Deep Dive — WireGuard · Tailscale · Teleport · FIPS Crypto Library Selection</span>
+    <span style="font-family: var(--mono); font-size: 10px; color: var(--text-muted);">Rev 2025 · Security Infrastructure · ⚠ Not legal advice</span>
+  </div>
+
+</div>
+</body>
+</html>

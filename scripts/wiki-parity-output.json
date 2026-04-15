@@ -1,0 +1,104 @@
+{
+  "wikiRoot": "/home/duydo/Working/Me/duynhlab/wiki",
+  "parityTier": "semantic",
+  "note": "See src/config/wikiParity.ts — Tier A default (full prose/tables/code; diagrams equivalent or noted).",
+  "reactMap": {
+    "gcp": {
+      "page": "src/components/wiki/gcp/GcpWikiPage.tsx",
+      "content": "src/content/gcpPortfolio.ts",
+      "svgs": "src/components/wiki/gcp/*.tsx"
+    },
+    "aws": {
+      "page": "src/components/wiki/aws-gitops/AwsGitopsWikiPage.tsx",
+      "content": "src/content/awsGitopsExtended.ts"
+    },
+    "flux": {
+      "page": "src/components/wiki/flux/FluxWikiPage.tsx",
+      "content": "src/content/fluxWikiDetailedSections.ts",
+      "toc": "src/content/fluxKyvernoWiki.ts"
+    }
+  },
+  "files": [
+    {
+      "label": "gcp",
+      "path": "/home/duydo/Working/Me/duynhlab/wiki/gcp-portfolio.html",
+      "bytes": 513438,
+      "lineCount": 6949,
+      "sectionIds": [
+        "iac",
+        "iam",
+        "interview",
+        "landingzone",
+        "monitoring",
+        "networking",
+        "overview",
+        "secrets",
+        "security",
+        "sharedvpc",
+        "stack",
+        "wif"
+      ],
+      "counts": {
+        "svg": 19,
+        "pre": 0,
+        "table": 24
+      }
+    },
+    {
+      "label": "aws",
+      "path": "/home/duydo/Working/Me/duynhlab/wiki/gitops-eks-portfolio.html",
+      "bytes": 573266,
+      "lineCount": 7911,
+      "sectionIds": [
+        "architecture",
+        "gitops",
+        "grafana",
+        "iac",
+        "interview",
+        "kyverno",
+        "landingzone",
+        "networking",
+        "oidc",
+        "overview",
+        "podidentity",
+        "repos",
+        "scaling",
+        "security",
+        "stack",
+        "vector",
+        "victoria"
+      ],
+      "counts": {
+        "svg": 27,
+        "pre": 0,
+        "table": 28
+      }
+    },
+    {
+      "label": "flux",
+      "path": "/home/duydo/Working/Me/duynhlab/wiki/flux-operator-kyverno.html",
+      "bytes": 145846,
+      "lineCount": 2817,
+      "sectionIds": [
+        "cicd",
+        "d2-infra",
+        "ephemeral",
+        "fluxinstance",
+        "fluxreport",
+        "generic-helm-chart",
+        "gitless",
+        "helm-chart",
+        "kind-bootstrap",
+        "kyverno",
+        "overview",
+        "resourceset",
+        "time-delivery"
+      ],
+      "counts": {
+        "svg": 1,
+        "pre": 28,
+        "table": 4
+      }
+    }
+  ]
+}

@@ -1,0 +1,1224 @@
+<!DOCTYPE html><!--3_LYjmKxSE98N0EOoC94E--><html lang="vi"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="/_next/static/css/0e553609df0721cd.css" data-precedence="next"/><link rel="preload" as="script" fetchPriority="low" href="/_next/static/chunks/webpack-250a847b09e9766a.js"/><script src="/_next/static/chunks/4bd1b696-c023c6e3521b1417.js" async=""></script><script src="/_next/static/chunks/255-4f212684648fcab9.js" async=""></script><script src="/_next/static/chunks/main-app-b4a7d7683307e760.js" async=""></script><script src="/_next/static/chunks/619-ba102abea3e3d0e4.js" async=""></script><script src="/_next/static/chunks/app/layout-95b5321ea3d1e8ed.js" async=""></script><script src="/_next/static/chunks/405-ac315ea73fddd58f.js" async=""></script><script src="/_next/static/chunks/app/postgresql/architecture/page-59c61dce9044f6aa.js" async=""></script><meta name="next-size-adjust" content=""/><title>PostgreSQL — Kiến trúc nội bộ · DevOps Lab</title><meta name="description" content="Tài liệu tương tác: AWS EKS/NLB, PostgreSQL — học DevOps theo chủ đề."/><script src="/_next/static/chunks/polyfills-42372ed130431b0a.js" noModule=""></script></head><body class="antialiased min-h-screen bg-slate-950"><div hidden=""><!--$--><!--/$--></div><a href="#main-content" class="sr-only left-4 top-4 z-[300] rounded-md bg-slate-800 px-3 py-2 text-sm text-white ring-1 ring-slate-600 focus:not-sr-only focus:absolute focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-sky-500/80">Bỏ qua đến nội dung</a><header class="sticky top-0 z-[200] border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md"><div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3"><a class="text-sm font-semibold tracking-tight text-slate-100 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80" href="/">DevOps Lab</a><nav aria-label="Chủ đề" class="flex flex-wrap items-center gap-1"><a class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 text-slate-400 hover:bg-slate-800/80 hover:text-slate-100" href="/">Hub</a><a class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 text-slate-400 hover:bg-slate-800/80 hover:text-slate-100" href="/aws">AWS</a><a class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 text-slate-400 hover:bg-slate-800/80 hover:text-slate-100" href="/gcp">GCP</a><a class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 text-slate-400 hover:bg-slate-800/80 hover:text-slate-100" href="/gitops">GitOps</a><a aria-current="page" class="rounded-lg px-3 py-1.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80 bg-slate-800 text-white" href="/postgresql">PostgreSQL</a></nav></div></header><main id="main-content"><div class="mx-auto max-w-6xl px-4 pb-4 pt-8"><nav aria-label="Breadcrumb" class="mb-6 text-sm text-slate-500"><span><a class="rounded-sm hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80" href="/">Hub</a></span><span><span class="mx-2">/</span><a class="rounded-sm hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80" href="/postgresql">PostgreSQL</a></span><span><span class="mx-2">/</span><span class="text-slate-400">Kiến trúc nội bộ</span></span></nav><h1 class="text-2xl font-bold text-white">PostgreSQL — Kiến trúc nội bộ</h1><p class="mt-2 max-w-3xl text-slate-400">Port từ tài liệu HTML gốc — tương tác (tab INSERT/UPDATE/DELETE, layer, tooltip, mobile menu) được nối lại bằng React hooks.</p></div><!--$?--><template id="B:0"></template><div class="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-slate-500">Đang tải diagram…</div><!--/$--><!--$--><!--/$--></main><script>requestAnimationFrame(function(){$RT=performance.now()});</script><script src="/_next/static/chunks/webpack-250a847b09e9766a.js" id="_R_" async=""></script><div hidden id="S:0"><div class="pgsql-arch-root">
+<nav class="navbar">
+  <div class="nav-brand">
+    <span class="elephant">🐘</span>
+    <span>PostgreSQL Internal Architecture</span>
+  </div>
+  <div class="nav-links" id="navLinks">
+    <a href="#hero" class="active">Trang chủ</a>
+    <a href="#architecture">Kiến trúc</a>
+    <a href="#pipeline">SQL Pipeline</a>
+    <a href="#mvcc">MVCC</a>
+    <a href="#operations">INSERT/UPDATE/DELETE</a>
+    <a href="#missing">Thành phần MỚI</a>
+  </div>
+  <button class="nav-hamburger" id="hamburgerBtn" aria-label="Menu">☰</button>
+</nav>
+<div class="mobile-menu" id="mobileMenu">
+  <a href="#hero">🏠 Trang chủ</a>
+  <a href="#architecture">🏗️ Kiến trúc tổng quan</a>
+  <a href="#pipeline">⚙️ SQL Pipeline</a>
+  <a href="#mvcc">🔍 MVCC Deep Dive</a>
+  <a href="#operations">📝 INSERT / UPDATE / DELETE</a>
+  <a href="#missing">🆕 Thành phần MỚI</a>
+</div>
+
+<!-- -->
+<div class="tooltip" id="tooltip">
+  <div class="tt-title" id="ttTitle"></div>
+  <div class="tt-body" id="ttBody"></div>
+</div>
+
+<!-- -->
+<button class="scroll-top" id="scrollTopBtn" aria-label="Lên đầu trang">↑</button>
+
+<!-- -->
+<section class="hero" id="hero">
+  <h1>🐘 Kiến trúc nội bộ PostgreSQL</h1>
+  <p class="subtitle">
+    Hướng dẫn chuyên sâu cho DevOps Engineers — Hiểu rõ luồng dữ liệu bên trong PostgreSQL,
+    từ kết nối đến ổ đĩa, thông qua SQL Pipeline, MVCC, và các background processes.
+  </p>
+  <div class="badge-row">
+    <span class="badge badge-green">🟢 Layer 1: Frontline</span>
+    <span class="badge badge-blue">🔵 Layer 2: SQL Pipeline</span>
+    <span class="badge badge-purple">🟣 Layer 3: Shared Memory</span>
+    <span class="badge badge-gray">⚪ Layer 4: Workers</span>
+    <span class="badge badge-orange">🟧 Layer 5: Disk</span>
+  </div>
+</section>
+
+<!-- -->
+<section class="section" id="architecture">
+  <h2 class="section-title"><span class="icon">🏗️</span> Kiến trúc tổng quan — 5 Layers</h2>
+  <p class="section-desc">
+    PostgreSQL sử dụng kiến trúc process-based (mỗi kết nối = 1 process riêng).
+    Dưới đây là 5 lớp từ client đến ổ đĩa. Các thành phần đánh dấu <span class="new-badge">MỚI</span> là những gì bạn có thể chưa biết.
+  </p>
+
+  <!-- -->
+  <div class="layer-section fade-in-up">
+    <div class="layer-header l1-header">
+      <div class="layer-num">1</div>
+      <div>Frontline 🟢 — Connection Handlers</div>
+      <div class="collapse-icon">▼</div>
+    </div>
+    <div class="layer-body">
+      <div class="layer-content">
+        <div class="comp-grid">
+          <div class="comp-card" data-tip="Ứng dụng web/mobile kết nối đến PostgreSQL qua TCP/IP. Mỗi ứng dụng có thể mở nhiều kết nối." data-tip-title="Client Applications">
+            <div class="comp-title">🌐 Client Applications (Web/App)</div>
+            <div class="comp-desc">Ứng dụng của bạn kết nối tới PostgreSQL qua thư viện như psycopg2, pgjdbc, node-postgres...</div>
+          </div>
+          <div class="comp-card" data-tip="pgbouncer quản lý pool kết nối để giảm tải cho PostgreSQL. Quan trọng cho production vì fork process rất tốn kém." data-tip-title="pgbouncer">
+            <div class="comp-title">🔄 pgbouncer (Connection Pooler)</div>
+            <div class="comp-desc">Pool kết nối ở ngoài PostgreSQL. Giảm overhead của việc fork backend process. Pool mode: session / transaction / statement.</div>
+          </div>
+          <div class="comp-card" data-tip="Postmaster là process đầu tiên khởi động. Nó lắng nghe trên port 5432 và fork backend process mới cho mỗi kết nối." data-tip-title="Postmaster Listener">
+            <div class="comp-title">📡 Postmaster Listener Process</div>
+            <div class="comp-desc">Process chính — lắng nghe kết nối mới, xác thực (pg_hba.conf), fork backend process. Nếu Postmaster chết → toàn bộ DB xuống.</div>
+            <div class="comp-config">port = 5432 | listen_addresses = &#x27;*&#x27;</div>
+          </div>
+          <div class="comp-card" data-tip="Mỗi client connection có 1 backend process riêng. Chạy SQL pipeline, quản lý transaction, lock, và giao tiếp với storage engine." data-tip-title="Backend Processes">
+            <div class="comp-title">⚙️ Backend Processes (1/connection)</div>
+            <div class="comp-desc">Mỗi kết nối = 1 OS process riêng (không phải thread!). Chạy Parser → Analyzer → Planner → Executor bên trong.</div>
+            <div class="comp-config">max_connections = 100 (mặc định)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-connector"><div class="flow-arrow animated"><div class="arrow-line"></div><span>Fork process</span></div></div>
+
+  <!-- -->
+  <div class="layer-section fade-in-up">
+    <div class="layer-header l2-header">
+      <div class="layer-num">2</div>
+      <div>SQL Processing Pipeline 🔵 <span class="new-badge">MỚI — BẠN ĐANG THIẾU LỚP NÀY!</span></div>
+      <div class="collapse-icon">▼</div>
+    </div>
+    <div class="layer-body">
+      <div class="layer-content">
+        <div class="comp-grid">
+          <div class="comp-card is-new" data-tip="Parser chuyển SQL text thành Parse Tree (cây cú pháp). Chỉ kiểm tra grammar, CHƯA kiểm tra bảng/cột có tồn tại hay không." data-tip-title="Parser">
+            <div class="comp-title">📝 Parser <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Chuyển SQL text → Parse Tree. Kiểm tra cú pháp (grammar) CHƯA kiểm tra semantics.</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Analyzer/Semantic Rewrite kiểm tra: bảng có tồn tại không? Cột có hợp lệ? User có quyền không? Giải quyết tên (name resolution). Output: Query Tree." data-tip-title="Analyzer / Semantic Rewrite">
+            <div class="comp-title">🔍 Analyzer / Semantic Rewrite <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Kiểm tra bảng/cột tồn tại, quyền truy cập, resolve names. Output: <strong>Query Tree</strong>.</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Planner/Optimizer dùng cost-based optimization. Nó tính toán cost (I/O, CPU) cho nhiều plan khác nhau và chọn plan rẻ nhất. Có thể xem plan qua EXPLAIN/EXPLAIN ANALYZE." data-tip-title="Planner / Optimizer">
+            <div class="comp-title">🧠 Planner / Optimizer <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Cost-based optimization. Tính toán nhiều execution plan, chọn plan tối ưu nhất. Output: <strong>Plan Tree</strong>.</div>
+            <div class="comp-config">EXPLAIN ANALYZE SELECT ...</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Executor thực thi Plan Tree. Nó gọi các hàm của storage engine như heap_insert(), heap_update(), heap_delete(), heap_getnext()." data-tip-title="Executor">
+            <div class="comp-title">⚡ Executor <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Thực thi Plan Tree, gọi storage engine functions: <code>heap_insert()</code>, <code>heap_update()</code>, <code>heap_delete()</code>.</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Transaction Manager quản lý BEGIN/COMMIT/ROLLBACK. Gán Transaction ID (xid) cho mỗi transaction. Sử dụng CLOG để track status." data-tip-title="Transaction Manager">
+            <div class="comp-title">🔄 Transaction Manager <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Gán xid (Transaction ID), quản lý BEGIN/COMMIT/ROLLBACK, đọc/ghi CLOG.</div>
+            <div class="comp-config">default_transaction_isolation = &#x27;read committed&#x27;</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Lock Manager quản lý table locks, row locks, advisory locks. PostgreSQL sử dụng MVCC nên read KHÔNG cần lock (thay vì SELECT ... FOR UPDATE)." data-tip-title="Lock Manager">
+            <div class="comp-title">🔒 Lock Manager <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Table locks, row-level locks, advisory locks. Read KHÔNG cần lock nhờ MVCC.</div>
+            <div class="comp-config">deadlock_timeout = 1s | lock_timeout = 0</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Local memory cho mỗi backend process: sort operations, hash joins, bitmap operations. Nếu vượt quá → spill to disk." data-tip-title="Local Memory (work_mem)">
+            <div class="comp-title">🧮 Local Buffer / Sort / Hash <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Bộ nhớ cục bộ cho sort, hash join, bitmap. Vượt quá → spill to disk (temp_files).</div>
+            <div class="comp-config">work_mem = 4MB | maintenance_work_mem = 64MB</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-connector"><div class="flow-arrow animated"><div class="arrow-line"></div><span>Đọc/ghi Shared Memory</span></div></div>
+
+  <!-- -->
+  <div class="layer-section fade-in-up">
+    <div class="layer-header l3-header">
+      <div class="layer-num">3</div>
+      <div>Shared Memory 🟣 — Bộ nhớ dùng chung</div>
+      <div class="collapse-icon">▼</div>
+    </div>
+    <div class="layer-body">
+      <div class="layer-content">
+        <div class="comp-grid">
+          <div class="comp-card" data-tip="Shared Buffers là cache cho data pages (8KB mỗi page). Khi đọc/ghi data, PostgreSQL KHÔNG đi thẳng disk mà đọc/ghi qua đây trước." data-tip-title="Shared Buffers">
+            <div class="comp-title">🟣 Shared Buffers</div>
+            <div class="comp-desc">Data page cache (8KB/page). Đọc/ghi data đi qua đây trước khi disk.</div>
+            <div class="comp-config">shared_buffers = 128MB (mặc định), khuyến nghị: 25% RAM</div>
+          </div>
+          <div class="comp-card" data-tip="WAL Buffers là cache cho WAL records trước khi flush xuống WAL files. WAL = Write-Ahead Log, đảm bảo durability (thỏa mãn D trong ACID)." data-tip-title="WAL Buffers">
+            <div class="comp-title">🔴 WAL Buffers</div>
+            <div class="comp-desc">Cache cho WAL records trước khi flush. Đảm bảo durability (ACID - D).</div>
+            <div class="comp-config">wal_buffers = -1 (tự động, thường = 1/32 shared_buffers)</div>
+          </div>
+          <div class="comp-card is-new" data-tip="CLOG (Commit Log) lưu trạng thái của mỗi transaction: committed, aborted, hay in-progress. Chỉ 2 bit per transaction. Quan trọng cho MVCC visibility check!" data-tip-title="CLOG / Commit Log">
+            <div class="comp-title">🟡 CLOG / Commit Log <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Track transaction status: committed / aborted / in-progress. 2 bit per xid. Quan trọng cho MVCC!</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Subtransaction tracking cho SAVEPOINT. Cho phép rollback đến 1 điểm cụ thể trong transaction thay vì toàn bộ." data-tip-title="Subtrans">
+            <div class="comp-title">🟡 Subtrans <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Subtransaction tracking cho SAVEPOINT. Cho phép ROLLBACK TO SAVEPOINT.</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Free Space Map (FSM) theo dõi không gian trống trong mỗi page của table. Khi INSERT, PostgreSQL dùng FSM để tìm page có đủ chỗ thay vì scan toàn bộ." data-tip-title="Free Space Map (FSM)">
+            <div class="comp-title">🟠 Free Space Map (FSM) <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Track free space trong mỗi table page. INSERT dùng FSM để tìm page có chỗ trống nhanh chóng.</div>
+            <div class="comp-config">max_fsm_pages (tự động quản lý)</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Visibility Map (VM) đánh dấu page nào là &#x27;all-visible&#x27; (tất cả tuple đều visible cho mọi transaction). Giúp VACUUM bỏ qua page không cần xử lý." data-tip-title="Visibility Map (VM)">
+            <div class="comp-title">🟠 Visibility Map (VM) <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Đánh dấu page all-visible / all-frozen. Giúp VACUUM nhanh hơn (Index-Only Scan cũng dùng VM).</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-connector"><div class="flow-arrow animated"><div class="arrow-line"></div><span>Background processes</span></div></div>
+
+  <!-- -->
+  <div class="layer-section fade-in-up">
+    <div class="layer-header l4-header">
+      <div class="layer-num">4</div>
+      <div>Auxiliary Workers ⚪ — Background Processes</div>
+      <div class="collapse-icon">▼</div>
+    </div>
+    <div class="layer-body">
+      <div class="layer-content">
+        <div class="comp-grid">
+          <div class="comp-card" data-tip="Checkpointer định kỳ flush tất cả dirty buffers từ Shared Buffers xuống disk. Tạo checkpoint WAL record. Quan trọng cho recovery time." data-tip-title="Checkpointer">
+            <div class="comp-title">💾 Checkpointer</div>
+            <div class="comp-desc">Flush dirty buffers → disk định kỳ. Tạo checkpoint. Ảnh hưởng recovery time.</div>
+            <div class="comp-config">checkpoint_timeout = 5min | max_wal_size = 1GB</div>
+          </div>
+          <div class="comp-card" data-tip="Background Writer dọn dirty buffers trong Shared Buffers để tránh Checkpointer phải flush quá nhiều cùng lúc (checkpoint spike)." data-tip-title="Background Writer">
+            <div class="comp-title">✍️ Background Writer (bgwriter)</div>
+            <div class="comp-desc">Dọn dirty buffers từ từ để giảm checkpoint spike. Giảm I/O burst.</div>
+            <div class="comp-config">bgwriter_delay = 200ms | bgwriter_lru_maxpages = 100</div>
+          </div>
+          <div class="comp-card" data-tip="WAL Writer flush WAL buffers xuống WAL files. Đảm bảo WAL records được ghi thường xuyên để không mất dữ liệu khi crash." data-tip-title="WAL Writer">
+            <div class="comp-title">📝 WAL Writer</div>
+            <div class="comp-desc">Flush WAL buffers → WAL files. Đảm bảo WAL records được ghi thường xuyên.</div>
+            <div class="comp-config">wal_writer_delay = 200ms</div>
+          </div>
+          <div class="comp-card" data-tip="Autovacuum tự động chạy VACUUM (dọn dead tuples) và ANALYZE (cập nhật statistics). Launcher khởi động workers, mỗi worker xử lý 1 table." data-tip-title="Autovacuum">
+            <div class="comp-title">🧹 Autovacuum Launcher + Workers</div>
+            <div class="comp-desc">Tự động VACUUM (dọn dead tuples) + ANALYZE (cập nhật thống kê). Launcher → fork workers.</div>
+            <div class="comp-config">autovacuum_max_workers = 3 | autovacuum_naptime = 1min</div>
+          </div>
+          <div class="comp-card is-new" data-tip="WAL Sender process gửi WAL records đến standby server cho streaming replication. Mỗi standby có 1 WAL Sender. Quan trọng cho High Availability." data-tip-title="WAL Sender">
+            <div class="comp-title">📡 WAL Sender <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Gửi WAL records đến standby cho streaming replication. 1 process per standby.</div>
+            <div class="comp-config">wal_level = replica | max_wal_senders = 10</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Stats Collector thu thập thống kê về database activity: số row đọc/ghi, cache hit ratio, dead tuples... Truy vấn qua pg_stat_* views." data-tip-title="Stats Collector">
+            <div class="comp-title">📊 Stats Collector <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Thu thập thống kê cho <code>pg_stat_activity</code>, <code>pg_stat_database</code>, v.v.</div>
+            <div class="comp-config">track_activities = on | track_counts = on</div>
+          </div>
+          <div class="comp-card is-new" data-tip="Syslogger ghi log messages ra file. Hỗ trợ csvlog cho các tool phân tích log bên ngoài." data-tip-title="Syslogger">
+            <div class="comp-title">📋 Syslogger <span class="new-badge">MỚI</span></div>
+            <div class="comp-desc">Ghi PostgreSQL log ra file. Hỗ trợ csvlog cho phân tích bên ngoài.</div>
+            <div class="comp-config">logging_collector = on | log_directory = &#x27;log&#x27;</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-connector"><div class="flow-arrow animated"><div class="arrow-line"></div><span>Flush / Persist</span></div></div>
+
+  <!-- -->
+  <div class="layer-section fade-in-up">
+    <div class="layer-header l5-header">
+      <div class="layer-num">5</div>
+      <div>Disk Storage 🟧 — Persistent Storage</div>
+      <div class="collapse-icon">▼</div>
+    </div>
+    <div class="layer-body">
+      <div class="layer-content">
+        <div class="comp-grid">
+          <div class="comp-card" data-tip="pg_data/base/ chứa table và index files. Mỗi table = 1 file (hoặc nhiều nếu vượt quá 1GB). Mỗi file chứa các 8KB pages." data-tip-title="Data Files">
+            <div class="comp-title">💾 Data Files (pg_data/base/)</div>
+            <div class="comp-desc">Tables, Indexes. Mỗi relation = 1+ file (split 1GB). Page size = 8KB.</div>
+            <div class="comp-config">pg_data/base/<db_oid>/<rel_oid></rel_oid></db_oid></div>
+          </div>
+          <div class="comp-card" data-tip="pg_data/pg_wal/ chứa WAL segment files (16MB mỗi file). WAL records được ghi tuần tự. Quan trọng cho crash recovery và replication." data-tip-title="WAL Files">
+            <div class="comp-title">📝 WAL Files (pg_data/pg_wal/)</div>
+            <div class="comp-desc">Write-Ahead Log segments (16MB/segment). Ghi tuần tự, quan trọng cho recovery.</div>
+            <div class="comp-config">wal_segment_size = 16MB | min_wal_size = 1GB</div>
+          </div>
+          <div class="comp-card" data-tip="WAL Archive lưu các WAL segment đã filled. Dùng cho Point-In-Time Recovery (PITR) — khôi phục database về 1 thời điểm cụ thể trong quá khứ." data-tip-title="WAL Archive">
+            <div class="comp-title">📦 WAL Archive (PITR)</div>
+            <div class="comp-desc">Lưu WAL segments đã filled. Dùng cho Point-In-Time Recovery.</div>
+            <div class="comp-config">archive_mode = on | archive_command = &#x27;cp %p /archive/%f&#x27;</div>
+          </div>
+          <div class="comp-card" data-tip="postgresql.conf: cấu hình chính. pg_hba.conf: cấu hình authentication (ai được kết nối từ đâu). pg_ident.conf: map OS users → PG users." data-tip-title="Configuration Files">
+            <div class="comp-title">⚙️ Config Files</div>
+            <div class="comp-desc"><code>postgresql.conf</code> (cấu hình), <code>pg_hba.conf</code> (auth), <code>pg_ident.conf</code> (user mapping).</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider"/>
+
+<!-- -->
+<section class="section" id="pipeline">
+  <h2 class="section-title"><span class="icon">⚙️</span> SQL Processing Pipeline — Chi tiết bên trong Backend Process</h2>
+  <p class="section-desc">
+    Khi 1 câu SQL được gửi đến PostgreSQL, nó đi qua 4 giai đoạn bên trong Backend Process.
+    Đây là điều NHIỀU DevOps bỏ qua nhưng cực kỳ quan trọng để hiểu performance.
+  </p>
+
+  <div class="pipeline-container">
+    <!-- -->
+    <div style="text-align:center;margin-bottom:12px">
+      <span style="font-family:monospace;background:var(--bg-secondary);border:1px solid var(--border-color);padding:8px 20px;border-radius:var(--radius-sm);font-size:0.9rem">
+        📨 <strong>Client gửi SQL:</strong> <code style="border:none;background:transparent;padding:0">SELECT name, age FROM users WHERE age &gt; 25;</code>
+      </span>
+    </div>
+
+    <div class="pipeline-arrow"><div class="p-arrow"></div></div>
+
+    <!-- -->
+    <div class="pipeline-stage fade-in-up" data-tip="Parser sử dụng LEX/YACC grammar để parse SQL text thành Parse Tree. Lúc này CHƯA kiểm tra bảng/cột có tồn tại.">
+      <div class="stage-name">📝 Giai đoạn 1: Parser</div>
+      <div class="stage-detail">Phân tích cú pháp SQL text → Parse Tree (Cây cú pháp)</div>
+      <div class="stage-input">Input: Raw SQL text string</div>
+    </div>
+
+    <div class="pipeline-arrow"><div class="p-arrow"></div></div>
+
+    <!-- -->
+    <div class="pipeline-stage fade-in-up" data-tip="Analyzer chuyển Parse Tree thành Query Tree. Nó kiểm tra: table có tồn tại? column có hợp lệ? user có quyền (SELECT)? Giải quyết tên (name resolution), kiểm tra type.">
+      <div class="stage-name">🔍 Giai đoạn 2: Analyzer / Semantic Rewrite</div>
+      <div class="stage-detail">Kiểm tra semantics: bảng tồn tại? cột hợp lệ? quyền truy cập? → Query Tree</div>
+      <div class="stage-input">Input: Parse Tree</div>
+      <div class="stage-output">Output: Query Tree ✅</div>
+    </div>
+
+    <div class="pipeline-arrow"><div class="p-arrow"></div></div>
+
+    <!-- -->
+    <div class="pipeline-stage fade-in-up" data-tip="Planner tạo nhiều execution plan khác nhau (sequential scan, index scan, hash join, nested loop...), tính cost cho mỗi plan (dựa trên statistics), chọn plan rẻ nhất. Dùng EXPLAIN để xem!">
+      <div class="stage-name">🧠 Giai đoạn 3: Planner / Optimizer</div>
+      <div class="stage-detail">Cost-based optimization: tạo nhiều plan → tính cost → chọn plan tối ưu → Plan Tree</div>
+      <div class="stage-input">Input: Query Tree + pg_statistics</div>
+      <div class="stage-output">Output: Plan Tree 📋</div>
+    </div>
+
+    <div class="pipeline-arrow"><div class="p-arrow"></div></div>
+
+    <!-- -->
+    <div class="pipeline-stage fade-in-up" data-tip="Executor đi qua Plan Tree theo thứ tự, gọi các hàm executor nodes. Mỗi node gọi storage engine (heap_fetch, heap_insert, v.v.). Kết quả được trả về client.">
+      <div class="stage-name">⚡ Giai đoạn 4: Executor</div>
+      <div class="stage-detail">Thực thi Plan Tree → gọi Storage Engine functions → trả kết quả về Client</div>
+      <div class="stage-input">Input: Plan Tree</div>
+      <div class="stage-output">Output: Result Set 📊 → Client</div>
+    </div>
+  </div>
+
+  <!-- -->
+  <div class="backend-internals fade-in-up" style="margin-top:36px">
+    <div class="bi-title">🔧 Ngoài SQL Pipeline ra, Backend Process còn chứa:</div>
+    <div class="bi-grid">
+      <div class="bi-item">
+        <div class="bi-name">🔄 Transaction Manager</div>
+        <div class="bi-desc">Gán xid cho mỗi txn, ghi CLOG khi commit/abort, enforce isolation level</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name">🔒 Lock Manager</div>
+        <div class="bi-desc">Quản lý table/row/advisory locks. Deadlock detection khi có conflict.</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name">🧮 work_mem</div>
+        <div class="bi-desc">Bộ nhớ cho sort, hash join, bitmap. Vượt quá → spill to temp files (chậm!)</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name">💾 maintenance_work_mem</div>
+        <div class="bi-desc">Bộ nhớ cho VACUUM, CREATE INDEX, ALTER TABLE. Mặc định 64MB.</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name">📊 Logical Decoding</div>
+        <div class="bi-desc">Phân tích WAL thành logical replication events (pgoutput, wal2json).</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name">⚡ Plan Cache</div>
+        <div class="bi-desc">Cache generic plan cho Prepared Statements. Giảm thời gian planning.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- -->
+  <div class="backend-internals fade-in-up" style="margin-top:20px">
+    <div class="bi-title">📋 Tóm tắt các stage và output của chúng:</div>
+    <div style="overflow-x:auto">
+      <table class="summary-table"><thead><tr><th>Stage</th><th>Input</th><th>Output</th><th>Kiểm tra gì?</th><th>Xem bằng</th></tr></thead><tbody><tr><td><strong style="color:var(--layer2)">Parser</strong></td><td>SQL text</td><td>Parse Tree</td><td>Cú pháp (grammar only)</td><td>—</td></tr><tr><td><strong style="color:var(--layer2)">Analyzer</strong></td><td>Parse Tree</td><td>Query Tree</td><td>Bảng, cột, quyền, type</td><td>—</td></tr><tr><td><strong style="color:var(--layer2)">Planner</strong></td><td>Query Tree</td><td>Plan Tree</td><td>Cost estimation</td><td><code>EXPLAIN</code></td></tr><tr><td><strong style="color:var(--layer2)">Executor</strong></td><td>Plan Tree</td><td>Result Set</td><td>Thực thi &amp; I/O</td><td><code>EXPLAIN ANALYZE</code></td></tr></tbody></table>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider"/>
+
+<!-- -->
+<section class="section" id="mvcc">
+  <h2 class="section-title"><span class="icon">🔍</span> MVCC Deep Dive — Multi-Version Concurrency Control</h2>
+  <p class="section-desc">
+    PostgreSQL sử dụng MVCC để cho phép nhiều transaction đọc/ghi đồng thời KHÔNG block nhau.
+    Đây là concept quan trọng NHẤT để hiểu INSERT, UPDATE, DELETE hoạt động như thế nào.
+  </p>
+
+  <div class="mvcc-container">
+    <!-- -->
+    <div class="mvcc-card fade-in-up">
+      <h3>📦 Cấu trúc Heap Tuple Header</h3>
+      <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:14px">
+        Mỗi row trong PostgreSQL có 1 header 23 bytes chứa metadata về MVCC:
+      </p>
+      <table class="tuple-table"><thead><tr><th>Trường</th><th>Ý nghĩa</th></tr></thead><tbody><tr><td><span class="field-important">t_xmin</span></td><td><span class="field-desc">Transaction ID tạo ra tuple này. PostgreSQL biết tuple nào do txn nào tạo.</span></td></tr><tr><td><span class="field-important">t_xmax</span></td><td><span class="field-desc">Transaction ID xóa/cập nhật tuple. <code>0</code> = tuple còn sống (alive). Khác 0 = đã bị delete/update.</span></td></tr><tr><td><span class="field-important">t_cid</span></td><td><span class="field-desc">Command ID trong transaction (thứ tự lệnh: 0, 1, 2...). Dùng cho visibility trong cùng 1 transaction.</span></td></tr><tr><td><span class="field-important">t_ctid</span></td><td><span class="field-desc">Current Tuple ID = (block_number, offset). Sau UPDATE, old tuple t_ctid → new tuple. Đóng vai trò con trỏ.</span></td></tr><tr><td><span class="field-important">infomask</span></td><span class="field-desc"></span><td><span class="field-desc">Hint bits cache commit status trực tiếp trên tuple: HEAP_XMIN_COMMITTED, HEAP_XMAX_INVALID, v.v. Giảm CLOG lookup.</span></td></tr><tr><td><span class="field-important">User Data</span></td><td><span class="field-desc">Dữ liệu thực tế (giá trị các cột). NULL bitmap nếu có null columns.</span></td></tr></tbody></table>
+    </div>
+
+    <!-- -->
+    <div class="mvcc-card fade-in-up">
+      <h3>👁️ Quy tắc Visibility — Tuple có visible không?</h3>
+      <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:14px">
+        Khi 1 transaction SELECT, PostgreSQL kiểm tra mỗi tuple:
+      </p>
+
+      <div class="visibility-rule">
+        <div class="vr-title">✅ Tuple VISIBLE khi:</div>
+        <div class="vr-desc">
+          <strong>t_xmin</strong> là committed (người tạo đã commit) <strong>VÀ</strong><br/>
+          (<strong>t_xmax</strong> = 0 <strong>HOẶC</strong> t_xmax chưa committed hoặc aborted)
+        </div>
+      </div>
+
+      <div class="visibility-rule">
+        <div class="vr-title">❌ Tuple INVISIBLE khi:</div>
+        <div class="vr-desc">
+          <strong>t_xmin</strong> chưa committed (người tạo chưa commit) <strong>HOẶC</strong><br/>
+          <strong>t_xmax</strong> đã committed (ai đó đã delete/update)
+        </div>
+      </div>
+
+      <div class="visibility-rule">
+        <div class="vr-title">⚡ Hint Bits (infomask) — Tối ưu visibility check:</div>
+        <div class="vr-desc">
+          Thay vì lookup CLOG mỗi lần, PostgreSQL cache commit status trực tiếp trên tuple:<br/>
+          <code>HEAP_XMIN_COMMITTED</code> — xmin đã commit<br/>
+          <code>HEAP_XMIN_INVALID</code> — xmin aborted/rollback<br/>
+          <code>HEAP_XMAX_COMMITTED</code> — xmax đã commit (đã bị delete)<br/>
+          <code>HEAP_XMAX_INVALID</code> — xmax aborted (tuple vẫn alive)
+        </div>
+      </div>
+
+      <div class="visibility-rule" style="border-left-color:var(--accent-yellow)">
+        <div class="vr-title" style="color:var(--accent-yellow)">🔑 Điểm mấu chốt:</div>
+        <div class="vr-desc">
+          <strong>READ không cần LOCK!</strong> Nhờ MVCC, SELECT chỉ đọc phiên bản tuple phù hợp với snapshot của transaction. Đọc KHÔNG chặn ghi và ghi KHÔNG chặn đọc.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- -->
+  <div class="mvcc-card fade-in-up" style="margin-top:24px">
+    <h3>🔗 Version Chain — Chuỗi phiên bản tuple sau nhiều UPDATE</h3>
+    <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:14px">
+      Mỗi UPDATE tạo ra 1 phiên bản MỚI của tuple (old version vẫn giữ lại). t_ctid tạo thành chuỗi liên kết:
+    </p>
+    <div class="version-chain">
+      <div class="version-tuple dead">
+        <div class="vt-label">💀 Version 1 (Dead Tuple)</div>
+        <div class="vt-fields">
+          <span>t_xmin=100</span><span>t_xmax=105</span><span>t_ctid → V2</span>
+          <br/><span style="color:var(--text-muted);font-size:0.72rem">name=&#x27;Alice&#x27; (giá trị cũ)</span>
+        </div>
+      </div>
+      <div class="vt-arrow"><div class="va-line"></div><div class="va-head"></div><span style="font-size:0.7rem;color:var(--text-muted)">t_ctid trỏ tới</span></div>
+      <div class="version-tuple dead">
+        <div class="vt-label">💀 Version 2 (Dead Tuple)</div>
+        <div class="vt-fields">
+          <span>t_xmin=105</span><span>t_xmax=110</span><span>t_ctid → V3</span>
+          <br/><span style="color:var(--text-muted);font-size:0.72rem">name=&#x27;Alice B.&#x27; (giá trị cũ)</span>
+        </div>
+      </div>
+      <div class="vt-arrow"><div class="va-line"></div><div class="va-head"></div><span style="font-size:0.7rem;color:var(--text-muted)">t_ctid trỏ tới</span></div>
+      <div class="version-tuple alive">
+        <div class="vt-label">✅ Version 3 (Alive — Hiện tại)</div>
+        <div class="vt-fields">
+          <span>t_xmin=110</span><span>t_xmax=0</span><span>t_ctid=(3,1)</span>
+          <br/><span style="color:var(--text-muted);font-size:0.72rem">name=&#x27;Alice B. Chen&#x27; (giá trị hiện tại)</span>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:16px;padding:14px;background:rgba(239,68,68,0.06);border-radius:var(--radius-sm);border-left:3px solid var(--accent-red)">
+      <strong style="color:var(--accent-red)">⚠️ Vấn đề:</strong>
+      <span style="color:var(--text-secondary);font-size:0.84rem">
+        Version 1 &amp; 2 là <strong>dead tuples</strong> — chúng VẪN chiếm chỗ trên disk!
+        <strong>Autovacuum</strong> sẽ dọn chúng sau. Nếu autovacuum không chạy đủ nhanh → <strong>table bloat</strong>.
+      </span>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider"/>
+
+<!-- -->
+<section class="section" id="operations">
+  <h2 class="section-title"><span class="icon">📝</span> Luồng hoạt động chi tiết — INSERT / UPDATE / DELETE</h2>
+  <p class="section-desc">
+    Click vào tab tương ứng để xem luồng chi tiết của từng thao tác.
+    Mỗi bước được gắn với Layer cụ thể và mô tả chi tiết những gì diễn ra bên trong.
+  </p>
+
+  <!-- -->
+  <div class="op-tabs" id="opTabs">
+    <button class="op-tab active-insert" data-tab="insert">
+      ➕ INSERT
+    </button>
+    <button class="op-tab" data-tab="update">
+      ✏️ UPDATE
+    </button>
+    <button class="op-tab" data-tab="delete">
+      🗑️ DELETE
+    </button>
+  </div>
+
+  <!-- -->
+  <div class="op-panel active" id="panel-insert">
+    <div class="flow-steps">
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer1">1</div>
+          <div class="step-title">Client gửi câu INSERT SQL</div>
+          <span class="step-layer-tag tag-l1">Layer 1</span>
+        </div>
+        <div class="step-detail">
+          Ứng dụng gửi <code>INSERT INTO users (name, email) VALUES (&#x27;Alice&#x27;, &#x27;alice@example.com&#x27;);</code> qua kết nối TCP/IP đến PostgreSQL.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line green"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer1">2</div>
+          <div class="step-title">Postmaster → Backend Process</div>
+          <span class="step-layer-tag tag-l1">Layer 1</span>
+        </div>
+        <div class="step-detail">
+          Kết nối được routing đến backend process đang phục vụ client này. Nếu dùng pgbouncer, nó reuse backend process hiện có.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">3</div>
+          <div class="step-title">Parser → Parse Tree</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Parser phân tích cú pháp SQL, tạo Parse Tree. Lúc này CHƯA kiểm tra table <code>users</code> có tồn tại không.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">4</div>
+          <div class="step-title">Analyzer → Query Tree</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Kiểm tra semantics: table <code>users</code> tồn tại? Columns <code>name, email</code> hợp lệ? Type match? User có quyền INSERT? Output: <strong>Query Tree</strong>.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">5</div>
+          <div class="step-title">Planner → Plan Tree</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Tạo execution plan: quyết định insert vào page nào (dùng FSM), cập nhật bao nhiêu index, cost estimation. Output: <strong>Plan Tree</strong>.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">6</div>
+          <div class="step-title">Executor → gọi <code>heap_insert()</code></div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Executor thực thi plan, gọi hàm <code>heap_insert()</code> của storage engine.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">7</div>
+          <div class="step-title">Transaction Manager: Gán Transaction ID (xid)</div>
+          <span class="step-layer-tag tag-l2">Layer 2 — MVCC</span>
+        </div>
+        <div class="step-detail">
+          Nếu chưa có active transaction, Transaction Manager gán 1 xid mới. xid này sẽ ghi vào <code>t_xmin</code> của tuple mới.
+        </div>
+        <div class="step-code">t_xmin = 742 (ví dụ xid hiện tại)</div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">8</div>
+          <div class="step-title">Lock Manager: Acquire Row-Level Lock</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Lock target page/table để tránh conflict với concurrent inserts vào cùng page. Row-level lock nhẹ hơn table lock.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line purple"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer3">9</div>
+          <div class="step-title">Kiểm tra FSM (Free Space Map) tìm page trống</div>
+          <span class="step-layer-tag tag-l3">Layer 3</span>
+        </div>
+        <div class="step-detail">
+          PostgreSQL tra FSM để tìm page có đủ free space cho tuple mới. Nếu không tìm thấy → extend table file (thêm page mới).
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">10</div>
+          <div class="step-title">Tạo Heap Tuple mới</div>
+          <span class="step-layer-tag tag-l2">Layer 2 — MVCC</span>
+        </div>
+        <div class="step-detail">Tạo tuple với header MVCC:</div>
+        <div class="step-code">
+          t_xmin = 742 (xid hiện tại)<br/>
+          t_xmax = 0 (tuple còn sống ✅)<br/>
+          t_ctid = (block, offset) của tuple này<br/>
+          infomask = HEAP_HASNULL | HEAP_XMIN_INVALID (chưa commit)
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">11</div>
+          <div class="step-title">Ghi WAL Record (REDO record)</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Tạo WAL record cho INSERT operation. WAL record chứa đủ thông tin để rebuild tuple nếu crash. <strong>Đây là Write-Ahead Log — ghi LOG TRƯỚC khi ghi DATA!</strong>
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line purple"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer3">12</div>
+          <div class="step-title">Tuple → Shared Buffers (mark buffer dirty)</div>
+          <span class="step-layer-tag tag-l3">Layer 3</span>
+        </div>
+        <div class="step-detail">
+          Tuple được ghi vào Shared Buffers (KHÔNG phải trực tiếp disk). Buffer được đánh dấu <strong>dirty</strong> — chưa flush xuống disk.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line purple"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer3">13</div>
+          <div class="step-title">Cập nhật FSM nếu page đầy</div>
+          <span class="step-layer-tag tag-l3">Layer 3</span>
+        </div>
+        <div class="step-detail">
+          Nếu page không còn đủ free space sau insert → cập nhật FSM để các INSERT sau không scan page này nữa.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">14</div>
+          <div class="step-title">Cập nhật Indexes</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Mỗi index trên table <code>users</code> cần insert entry mới cho tuple. Mỗi index insert cũng tạo WAL record riêng.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line gray"></div></div>
+
+      <!-- -->
+      <div class="flow-note">
+        <div class="note-title">⚙️ Layer 4 — Background Processes (CHẠY NGOÀI query path)</div>
+        <div class="note-body">
+          <strong>WAL Writer:</strong> Flush WAL buffers → <code>pg_wal/</code> (đảm bảo durability).<br/>
+          <strong>Checkpointer:</strong> Flush dirty buffers → Data Files (định kỳ, không phải ngay lập tức).<br/>
+          <strong>Background Writer:</strong> Giúp dọn dirty buffers từ từ, giảm checkpoint I/O spike.<br/>
+          <strong>Autovacuum:</strong> Chạy ANALYZE để cập nhật statistics cho planner.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line orange"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer5">16</div>
+          <div class="step-title">Layer 5 — Disk (cuối cùng)</div>
+          <span class="step-layer-tag tag-l5">Layer 5</span>
+        </div>
+        <div class="step-detail">
+          <strong>WAL:</strong> <code>pg_wal/</code> — WAL records được flush (đảm bảo crash recovery).<br/>
+          <strong>Data:</strong> <code>pg_data/base/.../table_file</code> — dirty pages được flush bởi Checkpointer.
+        </div>
+      </div>
+
+      <div style="height:16px"></div>
+      <div class="flow-success">
+        <div class="success-title">✅ Tóm tắt INSERT</div>
+        <div class="success-body">
+          INSERT = tạo tuple mới với t_xmin=xid, t_xmax=0 → ghi WAL → ghi Shared Buffers → cập nhật indexes → background processes flush to disk.<br/>
+          <strong> Tuple KHÔNG ghi trực tiếp disk. Mọi thứ đi qua Shared Buffers và WAL buffers trước.</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- -->
+  <div class="op-panel" id="panel-update">
+    <div class="flow-steps">
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer1">1</div>
+          <div class="step-title">Client gửi câu UPDATE SQL</div>
+          <span class="step-layer-tag tag-l1">Layer 1</span>
+        </div>
+        <div class="step-detail">
+          <code>UPDATE users SET name = &#x27;Alice B. Chen&#x27; WHERE id = 42;</code>
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line green"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer1">2</div>
+          <div class="step-title">Postmaster → Backend Process</div>
+          <span class="step-layer-tag tag-l1">Layer 1</span>
+        </div>
+        <div class="step-detail">Routing đến backend process phục vụ kết nối hiện tại.</div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">3</div>
+          <div class="step-title">SQL Pipeline: Parser → Analyzer → Planner → Executor</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Giống INSERT. Planner quyết định dùng index scan trên <code>id</code> để tìm tuple cũ. Executor gọi <code>heap_update()</code>.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">4</div>
+          <div class="step-title">Tìm OLD tuple (qua index hoặc sequential scan)</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Dùng index trên <code>id</code> để nhanh chóng tìm tuple có <code>id=42</code> trong heap.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">5</div>
+          <div class="step-title">Kiểm tra visibility của old tuple</div>
+          <span class="step-layer-tag tag-l2">Layer 2 — MVCC</span>
+        </div>
+        <div class="step-detail">
+          Kiểm tra t_xmin committed (tuple tồn tại) VÀ t_xmax = 0 hoặc chưa committed (tuple chưa bị ai delete). Nếu old tuple invisible → skip hoặc error.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">6</div>
+          <div class="step-title">Lock Manager: Acquire Row-Level Lock (FOR UPDATE)</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Khóa row để tránh concurrent UPDATE/DELETE trên cùng tuple. Nếu bị lock bởi txn khác → CHỜ (hoặc timeout nếu lock_timeout set).
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-note">
+        <div class="note-title">🔥 Quyết định quan trọng: HOT Update hay Regular Update?</div>
+        <div class="note-body">
+          <div class="branch-container">
+            <div class="branch-box hot">
+              <div class="bb-title">🚀 HOT Update (Heap-Only Tuple)</div>
+              <ul>
+                <li>Tất cả <strong>indexed columns KHÔNG đổi</strong></li>
+                <li>New tuple fit vào <strong>cùng page</strong></li>
+                <li>Old tuple t_ctid → new tuple</li>
+                <li><strong>Không cần cập nhật indexes!</strong></li>
+                <li>Chỉ 1 WAL record</li>
+                <li>Rất nhanh! ⚡</li>
+              </ul>
+            </div>
+            <div class="branch-box regular">
+              <div class="bb-title">📝 Regular Update</div>
+              <ul>
+                <li>Indexed columns <strong>CÓ đổi</strong></li>
+                <li>HOẶC new tuple <strong>không fit</strong> cùng page</li>
+                <li>Old tuple: t_xmax = current xid</li>
+                <li>New tuple insert như INSERT mới</li>
+                <li><strong>CẦN cập nhật TẤT CẢ indexes</strong></li>
+                <li>Nhiều WAL records</li>
+                <li>Chậm hơn nhiều 🐢</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">8</div>
+          <div class="step-title">Old tuple trở thành DEAD tuple</div>
+          <span class="step-layer-tag tag-l2">Layer 2 — MVCC</span>
+        </div>
+        <div class="step-detail">Update old tuple header:</div>
+        <div class="step-code">
+          t_xmax = 742 (xid hiện tại — đánh dấu &quot;đã bị update bởi txn này&quot;)<br/>
+          t_ctid → (block, offset) của NEW tuple<br/>
+          infomask: HEAP_XMAX_INVALID ban đầu (chưa commit)
+        </div>
+        <div class="step-detail" style="margin-top:8px">
+          ⚠️ <strong>Old tuple VẪN chiếm physical space trên disk!</strong> Nó chỉ được đánh dấu invisible.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">9</div>
+          <div class="step-title">Tạo NEW tuple (giống INSERT)</div>
+          <span class="step-layer-tag tag-l2">Layer 2 — MVCC</span>
+        </div>
+        <div class="step-code">
+          t_xmin = 742 | t_xmax = 0 | t_ctid = (block, offset)<br/>
+          User Data: name = &#x27;Alice B. Chen&#x27; (giá trị mới)
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer3">10</div>
+          <div class="step-title">WAL Record → Shared Buffers → Update Indexes</div>
+          <span class="step-layer-tag tag-l3">Layer 3</span>
+        </div>
+        <div class="step-detail">
+          Giống INSERT: ghi WAL record (cho cả old + new tuple), ghi vào Shared Buffers, cập nhật indexes (trừ HOT update!).
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line gray"></div></div>
+
+      <!-- -->
+      <div class="flow-note">
+        <div class="note-title">⚙️ Layer 4 — Background Processes</div>
+        <div class="note-body">
+          Giống INSERT. Đặc biệt: <strong>Autovacuum</strong> sẽ dọn dead tuples cũ sau này.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line orange"></div></div>
+
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer5">11</div>
+          <div class="step-title">Layer 5 — Disk</div>
+          <span class="step-layer-tag tag-l5">Layer 5</span>
+        </div>
+        <div class="step-detail">WAL → <code>pg_wal/</code>, Data pages → <code>pg_data/base/</code> (do Checkpointer flush).</div>
+      </div>
+
+      <div style="height:16px"></div>
+      <div class="flow-critical">
+        <div class="critical-title">⚠️ Tóm tắt UPDATE — Điều quan trọng nhất</div>
+        <div class="critical-body">
+          <strong>UPDATE = DELETE old tuple + INSERT new tuple</strong> dưới góc độ MVCC.<br/><br/>
+          Old tuple KHÔNG bị xóa物理上! Nó trở thành <strong>dead tuple</strong> — vẫn chiếm space trên disk.<br/>
+          <strong>Autovacuum</strong> mới dọn dead tuples. Nếu autovacuum chậm → <strong>table bloat</strong> → performance giảm.<br/><br/>
+          💡 <strong>Tip cho DevOps:</strong> Monitor <code>pg_stat_user_tables.dead_tup_count</code> và <code>n_dead_tup</code> để biết khi nào cần VACUUM.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- -->
+  <div class="op-panel" id="panel-delete">
+    <div class="flow-steps">
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer1">1</div>
+          <div class="step-title">Client gửi câu DELETE SQL</div>
+          <span class="step-layer-tag tag-l1">Layer 1</span>
+        </div>
+        <div class="step-detail">
+          <code>DELETE FROM users WHERE id = 42;</code>
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line green"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer1">2</div>
+          <div class="step-title">Postmaster → Backend Process</div>
+          <span class="step-layer-tag tag-l1">Layer 1</span>
+        </div>
+        <div class="step-detail">Routing đến backend process.</div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">3</div>
+          <div class="step-title">SQL Pipeline: Parser → Analyzer → Planner → Executor</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Planner quyết định dùng index scan trên <code>id</code>. Executor gọi <code>heap_delete()</code>.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">4</div>
+          <div class="step-title">Tìm OLD tuple</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Dùng index trên <code>id</code> để tìm tuple <code>id=42</code> trong heap. (Nếu DELETE không có WHERE → full table scan)
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">5</div>
+          <div class="step-title">Kiểm tra visibility của old tuple</div>
+          <span class="step-layer-tag tag-l2">Layer 2 — MVCC</span>
+        </div>
+        <div class="step-detail">
+          Giống UPDATE: kiểm tra t_xmin committed và t_xmax chưa committed. Nếu tuple đã bị delete bởi txn khác → skip.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">6</div>
+          <div class="step-title">Lock Manager: Acquire Row-Level Lock</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">Khóa row để tránh concurrent modification.</div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step" style="border-color:var(--accent-red)">
+        <div class="step-header">
+          <div class="step-num" style="background:rgba(239,68,68,0.15);color:var(--accent-red);border:1px solid var(--accent-red)">7</div>
+          <div class="step-title" style="color:var(--accent-red)">🔥 Đánh dấu tuple as DELETED (KHÔNG xóa vật lý!)</div>
+          <span class="step-layer-tag tag-l2">Layer 2 — MVCC</span>
+        </div>
+        <div class="step-detail">Chỉ cập nhật header của tuple:</div>
+        <div class="step-code">
+          t_xmax = 742 (xid hiện tại — &quot;đã bị delete bởi txn này&quot;)<br/>
+          Tuple data: VẪN CÒN NGUYÊN! Không bị xóa!
+        </div>
+        <div class="step-detail" style="margin-top:8px">
+          💀 Tuple trở thành <strong>dead tuple</strong>. Nó invisible với tất cả transactions bắt đầu SAU txn hiện tại.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">8</div>
+          <div class="step-title">Ghi WAL Record</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          WAL record cho DELETE — ghi log TRƯỚC khi modify data page trong Shared Buffers.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line purple"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer3">9</div>
+          <div class="step-title">Update Shared Buffers (mark buffer dirty)</div>
+          <span class="step-layer-tag tag-l3">Layer 3</span>
+        </div>
+        <div class="step-detail">
+          Page chứa tuple được đánh dấu dirty. Tuple header đã được update trong buffer.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line blue"></div></div>
+
+      <!-- -->
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer2">10</div>
+          <div class="step-title">Cập nhật Indexes (mark entries dead)</div>
+          <span class="step-layer-tag tag-l2">Layer 2</span>
+        </div>
+        <div class="step-detail">
+          Index entries KHÔNG bị xóa ngay! PostgreSQL đặt hint <code>LP_DEAD</code> trên index entry. Cleanup thực sự xảy ra khi:
+        </div>
+        <div class="step-detail" style="margin-top:4px">
+          • <strong>Next index scan</strong> gặp dead entry → xóa ngay<br/>
+          • <strong>VACUUM</strong> → bulk cleanup dead index entries
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line gray"></div></div>
+
+      <!-- -->
+      <div class="flow-note">
+        <div class="note-title">⚙️ Layer 4 — Background Processes</div>
+        <div class="note-body">
+          <strong>WAL Writer:</strong> Flush WAL → disk.<br/>
+          <strong>Checkpointer:</strong> Flush dirty pages → Data Files.<br/>
+          <strong>Autovacuum:</strong> <strong>QUAN TRỌNG NHẤT cho DELETE!</strong> Autovacuum dọn dead tuples, reclaim space, update FSM, update VM, cleanup dead index entries.
+        </div>
+      </div>
+      <div class="flow-conn"><div class="fc-line orange"></div></div>
+
+      <div class="flow-step">
+        <div class="step-header">
+          <div class="step-num step-num-layer5">11</div>
+          <div class="step-title">Layer 5 — Disk</div>
+          <span class="step-layer-tag tag-l5">Layer 5</span>
+        </div>
+        <div class="step-detail">WAL → <code>pg_wal/</code>, Dirty pages → <code>pg_data/base/</code> (checkpointer). Tuple data vẫn còn trên disk!</div>
+      </div>
+
+      <div style="height:16px"></div>
+      <div class="flow-critical">
+        <div class="critical-title">⚠️ Tóm tắt DELETE — Điều quan trọng nhất</div>
+        <div class="critical-body">
+          <strong>PostgreSQL KHÔNG XÓA dữ liệu vật lý khi DELETE!</strong><br/><br/>
+          DELETE chỉ cập nhật <code>t_xmax</code> trên header. Tuple data vẫn nằm nguyên trên disk.<br/><br/>
+          → Space KHÔNG được reclaim ngay lập tức<br/>
+          → <strong>Autovacuum</strong> mới dọn dead tuples và trả lại free space<br/>
+          → Nếu autovacuum không chạy đủ nhanh → <strong>table bloat</strong> → disk full, queries chậm<br/><br/>
+          💡 <strong>Monitor SQL:</strong><br/>
+          <code style="display:block;margin-top:8px;padding:8px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-sm)">
+SELECT relname, n_live_tup, n_dead_tup, last_vacuum, last_autovacuum<br/>
+FROM pg_stat_user_tables WHERE n_dead_tup &gt; 1000;
+          </code>
+        </div>
+      </div>
+
+      <div style="height:16px"></div>
+      <div class="flow-note">
+        <div class="note-title">🆕 So sánh INSERT vs UPDATE vs DELETE</div>
+        <div class="note-body" style="overflow-x:auto">
+          <table class="summary-table" style="margin:0"><thead><tr><th>Hoạt động</th><th>t_xmin</th><th>t_xmax</th><th>Physical space</th><th>Index update</th><th>WAL records</th><th>Vacuum needed?</th></tr></thead><tbody><tr><td><strong style="color:var(--layer1)">INSERT</strong></td><td>Set xid</td><td>0</td><td>Tăng</td><td>Có</td><td>1+ per index</td><td>Không</td></tr><tr><td><strong style="color:var(--layer2)">UPDATE</strong></td><td>Old: giữ, New: set xid</td><td>Old: set xid, New: 0</td><td>Tăng (new tuple)</td><td>Có* (trừ HOT)</td><td>2+ (old + new)</td><td><strong style="color:var(--accent-red)">CÓ!</strong></td></tr><tr><td><strong style="color:var(--accent-red)">DELETE</strong></td><td>Giữ nguyên</td><td>Set xid</td><td><strong>Không đổi!</strong></td><td>LP_DEAD hint</td><td>1 (heap only)</td><td><strong style="color:var(--accent-red)">CÓ!</strong></td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider"/>
+
+<!-- -->
+<section class="section" id="missing">
+  <h2 class="section-title"><span class="icon">🆕</span> Thành phần MỚI — Những gì bạn đang thiếu</h2>
+  <p class="section-desc">
+    Dưới đây là tóm tắt các thành phần đã được thêm vào kiến trúc của bạn.
+    Các mục này được đánh dấu <span class="new-badge">MỚI</span> trong toàn bộ trang.
+  </p>
+
+  <div class="missing-grid">
+    <div class="missing-card fade-in-up">
+      <div class="mc-category">Layer 2 — SQL Processing Pipeline (CẢ LỚP NÀY MỚI!)</div>
+      <ul class="mc-items">
+        <li>Parser (Parse Tree)</li>
+        <li>Analyzer / Semantic Rewrite (Query Tree)</li>
+        <li>Planner / Optimizer (Plan Tree)</li>
+        <li>Executor (heap_insert/update/delete)</li>
+        <li>Transaction Manager (xid, CLOG)</li>
+        <li>Lock Manager (row/table locks)</li>
+        <li>Local Memory (work_mem, maintenance_work_mem)</li>
+      </ul>
+    </div>
+
+    <div class="missing-card fade-in-up">
+      <div class="mc-category">Layer 3 — Shared Memory (thành phần mới)</div>
+      <ul class="mc-items">
+        <li>CLOG / Commit Log — Track transaction status</li>
+        <li>Subtrans — Subtransaction tracking (SAVEPOINT)</li>
+        <li>Free Space Map (FSM) — Track free space in pages</li>
+        <li>Visibility Map (VM) — Track all-visible pages</li>
+      </ul>
+    </div>
+
+    <div class="missing-card fade-in-up">
+      <div class="mc-category">Layer 4 — Background Processes (thành phần mới)</div>
+      <ul class="mc-items">
+        <li>WAL Sender — Streaming replication</li>
+        <li>Stats Collector — pg_stat_* views</li>
+        <li>Syslogger — Log collection</li>
+      </ul>
+    </div>
+
+    <div class="missing-card fade-in-up">
+      <div class="mc-category">MVCC Concepts (hoàn toàn mới)</div>
+      <ul class="mc-items">
+        <li>Heap Tuple Header (t_xmin, t_xmax, t_ctid, infomask)</li>
+        <li>Visibility Rules (khi nào tuple visible/invisible)</li>
+        <li>Hint Bits (infomask optimization)</li>
+        <li>Version Chain (chuỗi phiên bản sau UPDATE)</li>
+        <li>Dead Tuples &amp; Table Bloat</li>
+        <li>HOT Update (Heap-Only Tuple optimization)</li>
+      </ul>
+    </div>
+
+    <div class="missing-card fade-in-up">
+      <div class="mc-category">MVCC &amp; Operations (hiểu sâu INSERT/UPDATE/DELETE)</div>
+      <ul class="mc-items">
+        <li>INSERT: tạo tuple mới, t_xmin=xid, t_xmax=0</li>
+        <li>UPDATE = DELETE old + INSERT new</li>
+        <li>DELETE: chỉ set t_xmax, KHÔNG xóa vật lý</li>
+        <li>Autovacuum dọn dead tuples</li>
+        <li>LP_DEAD hint trên index entries</li>
+        <li>WAL: Write-Ahead Log cho durability</li>
+      </ul>
+    </div>
+
+    <div class="missing-card fade-in-up">
+      <div class="mc-category">Layer 5 — Thêm chi tiết</div>
+      <ul class="mc-items">
+        <li>WAL Archive cho PITR</li>
+        <li>Page size = 8KB</li>
+        <li>WAL segment = 16MB</li>
+        <li>pg_data/base/ structure</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- -->
+  <div class="backend-internals fade-in-up" style="margin-top:32px;border-color:var(--layer2-border)">
+    <div class="bi-title" style="color:var(--accent-cyan)">🎯 Key Takeaways cho DevOps</div>
+    <div class="bi-grid">
+      <div class="bi-item">
+        <div class="bi-name" style="color:var(--layer2)">1. SQL Pipeline là core</div>
+        <div class="bi-desc">Mọi query đều qua Parser → Analyzer → Planner → Executor. EXPLAIN ANALYZE xem plan. Slow query? Kiểm tra planner trước!</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name" style="color:var(--accent-red)">2. DELETE không xóa dữ liệu</div>
+        <div class="bi-desc">MVCC: DELETE chỉ set t_xmax. Autovacuum mới reclaim space. Không vacuum = table bloat = disk full.</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name" style="color:var(--layer1)">3. HOT Update rất quan trọng</div>
+        <div class="bi-desc">Nếu update column không có index → HOT update → không update index → nhanh hơn gấp nhiều lần. Thiết kế table với điều này trong đầu!</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name" style="color:var(--layer3)">4. WAL đảm bảo durability</div>
+        <div class="bi-desc">Mọi modification đều ghi WAL TRƯỚC. synchronous_commit = on (mặc định) = chờ WAL flush trước khi ACK client. Off = nhanh hơn nhưng có risk.</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name" style="color:var(--layer4)">5. Background processes chạy silently</div>
+        <div class="bi-desc">Checkpointer, bgwriter, autovacuum, WAL writer — tất cả chạy ngầm. Monitor chúng! Nếu autovacuum lag → database sẽ chậm dần.</div>
+      </div>
+      <div class="bi-item">
+        <div class="bi-name" style="color:var(--accent-yellow)">6. Monitor dead tuples</div>
+        <div class="bi-desc"><code>pg_stat_user_tables.n_dead_tup</code> — nếu quá cao → autovacuum không kịp → cần tune autovacuum parameters.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- -->
+<footer class="footer">
+  <p>🐘 PostgreSQL Internal Architecture — Hướng dẫn cho DevOps Engineers</p>
+  <p style="margin-top:6px">Tạo với ❤️ — 100% tự chứa, không dependency bên ngoài</p>
+  <p style="margin-top:10px;color:var(--text-muted)">
+    PostgreSQL, Postgres, và elephant logo là trademark của PostgreSQL Community.
+    Tài liệu này được tạo cho mục đích học tập.
+  </p>
+</footer>
+
+</div></div><script>$RB=[];$RV=function(a){$RT=performance.now();for(var b=0;b<a.length;b+=2){var c=a[b],e=a[b+1];null!==e.parentNode&&e.parentNode.removeChild(e);var f=c.parentNode;if(f){var g=c.previousSibling,h=0;do{if(c&&8===c.nodeType){var d=c.data;if("/$"===d||"/&"===d)if(0===h)break;else h--;else"$"!==d&&"$?"!==d&&"$~"!==d&&"$!"!==d&&"&"!==d||h++}d=c.nextSibling;f.removeChild(c);c=d}while(c);for(;e.firstChild;)f.insertBefore(e.firstChild,c);g.data="$";g._reactRetry&&requestAnimationFrame(g._reactRetry)}}a.length=0};
+$RC=function(a,b){if(b=document.getElementById(b))(a=document.getElementById(a))?(a.previousSibling.data="$~",$RB.push(a,b),2===$RB.length&&("number"!==typeof $RT?requestAnimationFrame($RV.bind(null,$RB)):(a=performance.now(),setTimeout($RV.bind(null,$RB),2300>a&&2E3<a?2300-a:$RT+300-a)))):b.parentNode.removeChild(b)};$RC("B:0","S:0")</script><script>(self.__next_f=self.__next_f||[]).push([0])</script><script>self.__next_f.push([1,"1:\"$Sreact.fragment\"\n2:I[4153,[\"619\",\"static/chunks/619-ba102abea3e3d0e4.js\",\"177\",\"static/chunks/app/layout-95b5321ea3d1e8ed.js\"],\"SiteHeader\"]\n3:I[9766,[],\"\"]\n4:I[8924,[],\"\"]\n5:I[2619,[\"619\",\"static/chunks/619-ba102abea3e3d0e4.js\",\"405\",\"static/chunks/405-ac315ea73fddd58f.js\",\"29\",\"static/chunks/app/postgresql/architecture/page-59c61dce9044f6aa.js\"],\"\"]\n6:\"$Sreact.suspense\"\n7:I[6552,[\"619\",\"static/chunks/619-ba102abea3e3d0e4.js\",\"405\",\"static/chunks/405-ac315ea73fddd58f.js\",\"29\",\"static/chunks/app/postgresql/architecture/page-59c61dce9044f6aa.js\"],\"PreloadChunks\"]\n9:I[4431,[],\"OutletBoundary\"]\nb:I[5278,[],\"AsyncMetadataOutlet\"]\nd:I[4431,[],\"ViewportBoundary\"]\n10:I[7150,[],\"\"]\n:HL[\"/_next/static/css/0e553609df0721cd.css\",\"style\"]\n"])</script><script>self.__next_f.push([1,"0:{\"P\":null,\"b\":\"3_LYjmKxSE98N0EOoC94E\",\"p\":\"\",\"c\":[\"\",\"postgresql\",\"architecture\"],\"i\":false,\"f\":[[[\"\",{\"children\":[\"postgresql\",{\"children\":[\"architecture\",{\"children\":[\"__PAGE__\",{}]}]}]},\"$undefined\",\"$undefined\",true],[\"\",[\"$\",\"$1\",\"c\",{\"children\":[[[\"$\",\"link\",\"0\",{\"rel\":\"stylesheet\",\"href\":\"/_next/static/css/0e553609df0721cd.css\",\"precedence\":\"next\",\"crossOrigin\":\"$undefined\",\"nonce\":\"$undefined\"}]],[\"$\",\"html\",null,{\"lang\":\"vi\",\"children\":[\"$\",\"body\",null,{\"className\":\"antialiased min-h-screen bg-slate-950\",\"children\":[[\"$\",\"a\",null,{\"href\":\"#main-content\",\"className\":\"sr-only left-4 top-4 z-[300] rounded-md bg-slate-800 px-3 py-2 text-sm text-white ring-1 ring-slate-600 focus:not-sr-only focus:absolute focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-sky-500/80\",\"children\":\"Bỏ qua đến nội dung\"}],[\"$\",\"$L2\",null,{}],[\"$\",\"main\",null,{\"id\":\"main-content\",\"children\":[\"$\",\"$L3\",null,{\"parallelRouterKey\":\"children\",\"error\":\"$undefined\",\"errorStyles\":\"$undefined\",\"errorScripts\":\"$undefined\",\"template\":[\"$\",\"$L4\",null,{}],\"templateStyles\":\"$undefined\",\"templateScripts\":\"$undefined\",\"notFound\":[[[\"$\",\"title\",null,{\"children\":\"404: This page could not be found.\"}],[\"$\",\"div\",null,{\"style\":{\"fontFamily\":\"system-ui,\\\"Segoe UI\\\",Roboto,Helvetica,Arial,sans-serif,\\\"Apple Color Emoji\\\",\\\"Segoe UI Emoji\\\"\",\"height\":\"100vh\",\"textAlign\":\"center\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"center\"},\"children\":[\"$\",\"div\",null,{\"children\":[[\"$\",\"style\",null,{\"dangerouslySetInnerHTML\":{\"__html\":\"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}\"}}],[\"$\",\"h1\",null,{\"className\":\"next-error-h1\",\"style\":{\"display\":\"inline-block\",\"margin\":\"0 20px 0 0\",\"padding\":\"0 23px 0 0\",\"fontSize\":24,\"fontWeight\":500,\"verticalAlign\":\"top\",\"lineHeight\":\"49px\"},\"children\":404}],[\"$\",\"div\",null,{\"style\":{\"display\":\"inline-block\"},\"children\":[\"$\",\"h2\",null,{\"style\":{\"fontSize\":14,\"fontWeight\":400,\"lineHeight\":\"49px\",\"margin\":0},\"children\":\"This page could not be found.\"}]}]]}]}]],[]],\"forbidden\":\"$undefined\",\"unauthorized\":\"$undefined\"}]}]]}]}]]}],{\"children\":[\"postgresql\",[\"$\",\"$1\",\"c\",{\"children\":[null,[\"$\",\"$L3\",null,{\"parallelRouterKey\":\"children\",\"error\":\"$undefined\",\"errorStyles\":\"$undefined\",\"errorScripts\":\"$undefined\",\"template\":[\"$\",\"$L4\",null,{}],\"templateStyles\":\"$undefined\",\"templateScripts\":\"$undefined\",\"notFound\":\"$undefined\",\"forbidden\":\"$undefined\",\"unauthorized\":\"$undefined\"}]]}],{\"children\":[\"architecture\",[\"$\",\"$1\",\"c\",{\"children\":[null,[\"$\",\"$L3\",null,{\"parallelRouterKey\":\"children\",\"error\":\"$undefined\",\"errorStyles\":\"$undefined\",\"errorScripts\":\"$undefined\",\"template\":[\"$\",\"$L4\",null,{}],\"templateStyles\":\"$undefined\",\"templateScripts\":\"$undefined\",\"notFound\":\"$undefined\",\"forbidden\":\"$undefined\",\"unauthorized\":\"$undefined\"}]]}],{\"children\":[\"__PAGE__\",[\"$\",\"$1\",\"c\",{\"children\":[[[\"$\",\"div\",null,{\"className\":\"mx-auto max-w-6xl px-4 pb-4 pt-8\",\"children\":[[\"$\",\"nav\",null,{\"aria-label\":\"Breadcrumb\",\"className\":\"mb-6 text-sm text-slate-500\",\"children\":[[\"$\",\"span\",\"Hub-0\",{\"children\":[null,[\"$\",\"$L5\",null,{\"href\":\"/\",\"className\":\"rounded-sm hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80\",\"children\":\"Hub\"}]]}],[\"$\",\"span\",\"PostgreSQL-1\",{\"children\":[[\"$\",\"span\",null,{\"className\":\"mx-2\",\"children\":\"/\"}],[\"$\",\"$L5\",null,{\"href\":\"/postgresql\",\"className\":\"rounded-sm hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/80\",\"children\":\"PostgreSQL\"}]]}],[\"$\",\"span\",\"Kiến trúc nội bộ-2\",{\"children\":[[\"$\",\"span\",null,{\"className\":\"mx-2\",\"children\":\"/\"}],[\"$\",\"span\",null,{\"className\":\"text-slate-400\",\"children\":\"Kiến trúc nội bộ\"}]]}]]}],[\"$\",\"h1\",null,{\"className\":\"text-2xl font-bold text-white\",\"children\":\"PostgreSQL — Kiến trúc nội bộ\"}],[\"$\",\"p\",null,{\"className\":\"mt-2 max-w-3xl text-slate-400\",\"children\":\"Port từ tài liệu HTML gốc — tương tác (tab INSERT/UPDATE/DELETE, layer, tooltip, mobile menu) được nối lại bằng React hooks.\"}]]}],[\"$\",\"$6\",null,{\"fallback\":[\"$\",\"div\",null,{\"className\":\"mx-auto max-w-6xl px-4 py-12 text-center text-sm text-slate-500\",\"children\":\"Đang tải diagram…\"}],\"children\":[[\"$\",\"$L7\",null,{\"moduleIds\":[\"app/postgresql/architecture/page.tsx -\u003e @/components/postgresql/PostgresqlArchitectureClient\"]}],\"$L8\"]}]],null,[\"$\",\"$L9\",null,{\"children\":[\"$La\",[\"$\",\"$Lb\",null,{\"promise\":\"$@c\"}]]}]]}],{},null,false]},null,false]},null,false]},null,false],[\"$\",\"$1\",\"h\",{\"children\":[null,[[\"$\",\"$Ld\",null,{\"children\":\"$Le\"}],[\"$\",\"meta\",null,{\"name\":\"next-size-adjust\",\"content\":\"\"}]],\"$Lf\"]}],false]],\"m\":\"$undefined\",\"G\":[\"$10\",[]],\"s\":false,\"S\":true}\n"])</script><script>self.__next_f.push([1,"11:I[4431,[],\"MetadataBoundary\"]\nf:[\"$\",\"$L11\",null,{\"children\":[\"$\",\"div\",null,{\"hidden\":true,\"children\":[\"$\",\"$6\",null,{\"fallback\":null,\"children\":\"$L12\"}]}]}]\n"])</script><script>self.__next_f.push([1,"13:I[1100,[\"619\",\"static/chunks/619-ba102abea3e3d0e4.js\",\"405\",\"static/chunks/405-ac315ea73fddd58f.js\",\"29\",\"static/chunks/app/postgresql/architecture/page-59c61dce9044f6aa.js\"],\"PostgresqlArchitectureClient\"]\n8:[\"$\",\"$L13\",null,{}]\n"])</script><script>self.__next_f.push([1,"e:[[\"$\",\"meta\",\"0\",{\"charSet\":\"utf-8\"}],[\"$\",\"meta\",\"1\",{\"name\":\"viewport\",\"content\":\"width=device-width, initial-scale=1\"}]]\na:null\n"])</script><script>self.__next_f.push([1,"c:{\"metadata\":[[\"$\",\"title\",\"0\",{\"children\":\"PostgreSQL — Kiến trúc nội bộ · DevOps Lab\"}],[\"$\",\"meta\",\"1\",{\"name\":\"description\",\"content\":\"Tài liệu tương tác: AWS EKS/NLB, PostgreSQL — học DevOps theo chủ đề.\"}]],\"error\":null,\"digest\":\"$undefined\"}\n"])</script><script>self.__next_f.push([1,"12:\"$c:metadata\"\n"])</script></body></html>
